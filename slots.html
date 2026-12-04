@@ -3,10 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>門市預約時間表</title>
+  <title>預約時間表</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- 導入 html2canvas 支援手機 9:16 存圖 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -26,21 +28,23 @@
     }
   </script>
   <style>
-    body { background-color: #F4EFEA; }
-    .story-card {
+    body { background-color: #EDE8E2; }
+    /* 9:16 限動黃金比例卡片容器 */
+    .story-card-916 {
       width: 100%;
-      max-width: 440px;
+      max-width: 414px;
       min-height: 100vh;
       margin: 0 auto;
-      background: #FAF7F2;
+      background: var(--theme-card-bg, #FAF7F2);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding-top: max(env(safe-area-inset-top), 1.75rem);
-      padding-bottom: max(env(safe-area-inset-bottom), 1.25rem);
-      padding-left: 1.1rem;
-      padding-right: 1.1rem;
-      box-shadow: 0 10px 30px -5px rgba(60, 45, 30, 0.08);
+      padding-top: max(env(safe-area-inset-top), 1.5rem);
+      padding-bottom: max(env(safe-area-inset-bottom), 1.2rem);
+      padding-left: 0.9rem;
+      padding-right: 0.9rem;
+      box-shadow: 0 12px 36px -8px rgba(45, 35, 25, 0.12);
+      transition: background 0.3s ease;
     }
     .custom-scroll::-webkit-scrollbar { display: none; }
     .custom-scroll { -ms-overflow-style: none; scrollbar-width: none; }
@@ -48,62 +52,66 @@
 </head>
 <body class="antialiased text-brand-900 flex items-center justify-center min-h-screen">
 
-  <div class="story-card transition-all">
+  <div class="story-card-916" id="story-capture-target">
     <!-- 頂部店名與大標題 -->
-    <header class="text-center space-y-2.5">
-      <div class="inline-block px-3 py-1 bg-white/80 rounded-full border border-brand-200/80 shadow-2xs">
-        <div class="text-[10px] font-black text-brand-600 tracking-[0.2em] uppercase font-mono" id="store-title">
+    <header class="text-center space-y-2">
+
+      <div class="inline-block px-3 py-0.5 bg-white/80 rounded-full border border-black/5 shadow-2xs">
+        <div class="text-[9.5px] font-black text-brand-700 tracking-[0.25em] uppercase font-mono" id="store-title">
           SALON & SPA
         </div>
       </div>
       
-      <h1 class="font-serif text-2xl sm:text-3xl font-black text-brand-900 tracking-wider" id="calendar-main-title">
+      <h1 class="font-serif text-2xl font-black text-brand-900 tracking-wider" id="calendar-main-title">
         11 月 預 約 時 間 表
       </h1>
 
       <!-- 專員代表色圖例對照表 -->
-      <div id="staff-legend-box" class="pt-1 flex flex-wrap justify-center items-center gap-2 text-xs font-sans min-h-[26px]">
-        <!-- 動態依專員產生代表色標記 -->
-      </div>
+      <div id="staff-legend-box" class="flex flex-wrap justify-center items-center gap-2 text-xs font-sans min-h-[24px]"></div>
 
-      <!-- 切換月份與視圖切換按鈕組 -->
-      <div class="flex justify-between items-center pt-2 px-0.5">
-        <div class="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-2xl border border-brand-200 shadow-2xs">
-          <button type="button" onclick="changeMonth(-1)" class="w-6 h-6 rounded-xl bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-xs text-brand-800 transition active:scale-95">
-            <i class="fa-solid fa-chevron-left text-[10px]"></i>
+      <!-- 切換月份與視圖切換 -->
+      <div class="flex justify-between items-center pt-1 px-0.5">
+        <div class="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-xl border border-brand-200 shadow-2xs">
+          <button type="button" onclick="changeMonth(-1)" class="w-5 h-5 rounded-lg bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-xs text-brand-800 transition active:scale-95">
+            <i class="fa-solid fa-chevron-left text-[9px]"></i>
           </button>
           <span class="font-mono text-xs font-black text-brand-900 px-1" id="current-month-display">2026 年 11 月</span>
-          <button type="button" onclick="changeMonth(1)" class="w-6 h-6 rounded-xl bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-xs text-brand-800 transition active:scale-95">
-            <i class="fa-solid fa-chevron-right text-[10px]"></i>
+          <button type="button" onclick="changeMonth(1)" class="w-5 h-5 rounded-lg bg-brand-50 hover:bg-brand-100 flex items-center justify-center text-xs text-brand-800 transition active:scale-95">
+            <i class="fa-solid fa-chevron-right text-[9px]"></i>
           </button>
         </div>
 
-        <div class="inline-flex p-1 bg-white rounded-2xl border border-brand-200 shadow-2xs">
-          <button type="button" id="tab-cal" onclick="setViewMode('calendar')" class="px-3 py-1 rounded-xl text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95">
-            <i class="fa-solid fa-calendar-days text-[10px] mr-1"></i>日曆
+        <div class="inline-flex p-0.5 bg-white rounded-xl border border-brand-200 shadow-2xs">
+          <button type="button" id="tab-cal" onclick="setViewMode('calendar')" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95">
+            <i class="fa-solid fa-calendar-days text-[9px] mr-1"></i>日曆
           </button>
-          <button type="button" id="tab-list" onclick="setViewMode('list')" class="px-3 py-1 rounded-xl text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95">
-            <i class="fa-solid fa-list-ul text-[10px] mr-1"></i>清單
+          <button type="button" id="tab-list" onclick="setViewMode('list')" class="px-2.5 py-0.5 rounded-lg text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95">
+            <i class="fa-solid fa-list-ul text-[9px] mr-1"></i>清單
           </button>
         </div>
       </div>
     </header>
 
     <!-- 中間月曆畫布容器 -->
-    <main class="my-auto py-2.5" id="slots-canvas-container">
+    <main class="my-auto py-2" id="slots-canvas-container">
       <div class="text-center text-xs text-brand-500 py-16 font-mono flex flex-col items-center justify-center gap-2">
-        <i class="fa-solid fa-circle-notch fa-spin text-2xl text-brand-400"></i>
-        <span>正在載入最新時間表...</span>
+        <i class="fa-solid fa-circle-notch fa-spin text-xl text-brand-400"></i>
+        <span>讀取空檔中...</span>
       </div>
     </main>
 
-    <!-- 底部行動紐 -->
-    <footer class="pt-2.5 border-t border-brand-200/80">
-      <a id="btn-to-main-booking" href="#" class="w-full py-3.5 bg-gradient-to-r from-[#8C7355] to-[#7A6246] hover:from-[#7A6246] hover:to-[#68523A] text-white rounded-2xl text-xs font-bold shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-98 flex items-center justify-center gap-2 tracking-wider">
+    <!-- 底部行動鈕與生圖按鈕 -->
+    <footer class="pt-2 border-t border-brand-200/80 space-y-1.5" id="page-footer-actions">
+      <a id="btn-to-main-booking" href="#" class="w-full py-3 bg-gradient-to-r from-[#8C7355] to-[#7A6246] hover:from-[#7A6246] hover:to-[#68523A] text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all duration-300 transform active:scale-98 flex items-center justify-center gap-1.5 tracking-wider">
         <i class="fa-solid fa-calendar-check text-xs"></i>
-        <span>前往預約門市時段</span>
-        <i class="fa-solid fa-arrow-right text-[10px] ml-1"></i>
+        <span>進入線上預約</span>
       </a>
+
+      <!-- 9:16 限動美圖存圖鍵 -->
+      <button type="button" onclick="captureStoryImage()" class="w-full py-2 bg-white hover:bg-brand-50 text-brand-800 border border-brand-200 rounded-xl text-[11px] font-bold shadow-2xs transition flex items-center justify-center gap-1">
+        <i class="fa-solid fa-camera-retro text-brand-600"></i>
+        <span>儲存 9:16 限動美圖分享</span>
+      </button>
     </footer>
   </div>
 
@@ -111,37 +119,95 @@
     const SUPABASE_URL = "https://kwbxskvnfejfguuwzqfr.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_JnpaLZVnGkW9Jr967LeYuQ_d8bXwfnz";
     const urlParams = new URLSearchParams(window.location.search);
-    const CURRENT_STORE_ID = (urlParams.get('store_id') || localStorage.getItem('zy_current_store_id') || '2deb066f-98f2-4283-945b-6ae0d6a89acb').trim();
+    const CURRENT_STORE_ID = (urlParams.get('store_id') || '2deb066f-98f2-4283-945b-6ae0d6a89acb').trim();
 
     let allSlots = [];
     let storeInfo = {};
     let activeView = 'calendar';
-    let calYear = new Date().getFullYear();
-    let calMonth = new Date().getMonth() + 1;
+    let calYear = 2026;
+    let calMonth = 11;
 
-    // 專員四色盤配置
-    // 專員 10 色質感色盤（前 5 色粉黃紫藍綠；超過 5 人使用灰階粉黃紫藍綠）
-    // ========================================================
-    // 【專員質感色系智慧引擎 - slots.html】
-    // 依專員順序智慧配對 粉 / 黃 / 紫 / 藍 / 綠；
-    // 超過 5 位專員自動改用 灰階粉 / 灰黃 / 灰紫 / 灰藍 / 灰綠。
-    // 圖例顯示「誰是什麼色」，月曆格內不再重複印專員名字。
-    // ========================================================
-    const STAFF_COLORS = [
-      // 第 1 輪：質感柔色（粉、黃、紫、藍、綠）
-      { bg: '#FFE4E6', text: '#9F1239', dot: '#F472B6', border: '#FBCFE8', name: '粉' }, // 1. 質感粉
-      { bg: '#FEF3C7', text: '#92400E', dot: '#FBBF24', border: '#FDE68A', name: '黃' }, // 2. 質感黃
-      { bg: '#F3E8FF', text: '#6B21A8', dot: '#C084FC', border: '#E9D5FF', name: '紫' }, // 3. 質感紫
-      { bg: '#E0F2FE', text: '#0369A1', dot: '#38BDF8', border: '#BAE6FD', name: '藍' }, // 4. 質感藍
-      { bg: '#DCFCE7', text: '#15803D', dot: '#4ADE80', border: '#BBF7D0', name: '綠' }, // 5. 質感綠
-
-      // 第 2 輪：灰階質感色（超過 5 人自動啟用：灰粉、灰黃、灰紫、灰藍、灰綠）
-      { bg: '#EDE4E6', text: '#6E4752', dot: '#A68891', border: '#D8C5CB', name: '灰粉' }, // 6. 灰階粉
-      { bg: '#ECE5D8', text: '#665A43', dot: '#A3957A', border: '#D6CCBA', name: '灰黃' }, // 7. 灰階黃
-      { bg: '#E8E3ED', text: '#574966', dot: '#8E7FA1', border: '#C9C0D4', name: '灰紫' }, // 8. 灰階紫
-      { bg: '#DDE5EB', text: '#425969', dot: '#7A94A6', border: '#BDCBD4', name: '灰藍' }, // 9. 灰階藍
-      { bg: '#DFE7E2', text: '#42594A', dot: '#7B9685', border: '#BECBC2', name: '灰綠' }  // 10. 灰階綠
+    // 🌟 8 大高質感主題配色
+    const THEME_STYLES = [
+      { id: 'morandi_pink', name: '莫蘭迪深粉', cardBg: '#FCF8F8', headBg: '#F3E5E7', tagBg: '#FCE7EB', text: '#9B2C47', dot: '#D95B72' },
+      { id: 'sunset_orange', name: '落日橘', cardBg: '#FCF9F5', headBg: '#FAEDE2', tagBg: '#FFEAD9', text: '#9A3412', dot: '#EA580C' },
+      { id: 'warm_yellow', name: '黃', cardBg: '#FCFAF4', headBg: '#F9F1DC', tagBg: '#FEF3C7', text: '#92400E', dot: '#D97706' },
+      { id: 'fresh_blue', name: '清新藍', cardBg: '#F6F9FC', headBg: '#E4EDF5', tagBg: '#E0F2FE', text: '#0369A1', dot: '#0284C7' },
+      { id: 'dark_green', name: '黛綠', cardBg: '#F5F9F6', headBg: '#E0EDE4', tagBg: '#DCFCE7', text: '#15803D', dot: '#16A34A' },
+      { id: 'morandi_purple', name: '莫蘭迪紫', cardBg: '#FAF7FC', headBg: '#ECE2F5', tagBg: '#F3E8FF', text: '#6B21A8', dot: '#9333EA' },
+      { id: 'minimal_white', name: '簡約白灰', cardBg: '#FBFBFB', headBg: '#F0F0F0', tagBg: '#EFEFEF', text: '#333333', dot: '#71717A' },
+      { id: 'stylish_black', name: '個性黑白灰', cardBg: '#F7F7F7', headBg: '#E5E5E5', tagBg: '#27272A', text: '#FFFFFF', dot: '#18181B' }
     ];
+
+    let currentTheme = THEME_STYLES[0];
+
+    // 專員 10 色高對比循環色盤
+    const STAFF_COLORS = [
+      { bg: '#FFE4E6', text: '#9F1239', dot: '#E11D48', border: '#FDA4AF' },
+      { bg: '#FEF3C7', text: '#92400E', dot: '#D97706', border: '#FCD34D' },
+      { bg: '#F3E8FF', text: '#6B21A8', dot: '#9333EA', border: '#D8B4FE' },
+      { bg: '#E0F2FE', text: '#0369A1', dot: '#0284C7', border: '#7DD3FC' },
+      { bg: '#DCFCE7', text: '#15803D', dot: '#16A34A', border: '#86EFAC' },
+      { bg: '#EDE4E6', text: '#643843', dot: '#88505E', border: '#CDB5BC' },
+      { bg: '#ECE5D8', text: '#5D4F37', dot: '#85724F', border: '#C8BEAA' },
+      { bg: '#E8E3ED', text: '#4D3B5C', dot: '#73588A', border: '#C2B8CC' },
+      { bg: '#DDE5EB', text: '#344C5C', dot: '#526F82', border: '#AFC0CC' },
+      { bg: '#DFE7E2', text: '#344E3D', dot: '#50755C', border: '#AFC2B5' }
+    ];
+
+    async function initSlots() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/store_settings?store_id=eq.${CURRENT_STORE_ID}&select=*`, {
+          headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}` }
+        });
+        const data = await res.json();
+        storeInfo = (Array.isArray(data) && data.length > 0) ? data[0] : {};
+
+        let storeName = storeInfo.display_title || storeInfo.settings?.storeName;
+        document.getElementById('store-title').innerText = storeName || "門市預約時間表";
+        document.getElementById('btn-to-main-booking').href = `index.html?store_id=${CURRENT_STORE_ID}`;
+
+        const rawSlots = storeInfo.published_slots || storeInfo.settings?.published_slots || [];
+        allSlots = Array.isArray(rawSlots) ? rawSlots : [];
+
+        const savedThemeId = storeInfo.slot_theme_id || storeInfo.settings?.slot_theme_id || 'morandi_pink';
+        currentTheme = THEME_STYLES.find(th => th.id === savedThemeId) || THEME_STYLES[0];
+        
+        // 自動套用該主題之背景色
+        document.getElementById('story-capture-target').style.setProperty('--theme-card-bg', currentTheme.cardBg);
+
+        if (allSlots.length > 0 && allSlots[0].date) {
+          const parts = allSlots[0].date.replace(/\//g, '-').split('-');
+          if (parts.length >= 2) {
+            calYear = parseInt(parts[0], 10);
+            calMonth = parseInt(parts[1], 10);
+          }
+        }
+
+        renderThemeColorPalette();
+      } catch (err) {
+        renderMainView();
+      }
+    }
+
+    // 渲染 8 色切換圓點
+    function renderThemeColorPalette() {
+      const bar = document.getElementById('theme-color-palette-bar');
+      if (!bar) return;
+      bar.innerHTML = THEME_STYLES.map((th, idx) => `
+        <button type="button" onclick="selectThemeByIndex(${idx})" title="${th.name}" 
+                style="background-color: ${th.dot};" 
+                class="w-4 h-4 rounded-full border border-white/80 shadow-2xs hover:scale-125 transition transform ${currentTheme.id === th.id ? 'ring-2 ring-black/30 scale-110' : 'opacity-80'}">
+        </button>
+      `).join('');
+    }
+
+    function selectThemeByIndex(idx) {
+      currentTheme = THEME_STYLES[idx] || THEME_STYLES[0];
+      document.getElementById('story-capture-target').style.setProperty('--theme-card-bg', currentTheme.cardBg);
+      renderThemeColorPalette();
+      renderMainView();
+    }
 
     function getStaffColorMapping() {
       const rawStaffList = (storeInfo.staff_list || storeInfo.settings?.staffList || []).filter(s => s && s.id !== 'all');
@@ -149,29 +215,25 @@
       const orderedNames = [];
 
       rawStaffList.forEach((st) => {
-        const stName = String(st.name || '').trim();
-        const stId = String(st.id || '').trim();
-        if (stName && !orderedNames.includes(stName)) {
-          orderedNames.push(stName);
-        }
-        const idx = orderedNames.indexOf(stName);
+        const sName = String(st.name || '').trim();
+        const sId = String(st.id || '').trim();
+        if (sName && !orderedNames.includes(sName)) orderedNames.push(sName);
+        const idx = orderedNames.indexOf(sName);
         const color = STAFF_COLORS[(idx >= 0 ? idx : 0) % STAFF_COLORS.length];
-        const obj = { ...color, label: stName || stId };
-        if (stId) staffMap[stId] = obj;
-        if (stName) staffMap[stName] = obj;
+        const obj = { ...color, label: sName || sId };
+        if (sId) staffMap[sId] = obj;
+        if (sName) staffMap[sName] = obj;
       });
 
       allSlots.forEach((s) => {
-        const stName = String(s.staffName || '').trim();
-        const stId = String(s.staffId || '').trim();
-        if (stName && !orderedNames.includes(stName)) {
-          orderedNames.push(stName);
-        }
-        const idx = stName ? orderedNames.indexOf(stName) : orderedNames.length;
+        const sName = String(s.staffName || '').trim();
+        const sId = String(s.staffId || '').trim();
+        if (sName && !orderedNames.includes(sName)) orderedNames.push(sName);
+        const idx = sName ? orderedNames.indexOf(sName) : orderedNames.length;
         const color = STAFF_COLORS[idx % STAFF_COLORS.length];
-        const obj = { ...color, label: stName || stId };
-        if (stName && !staffMap[stName]) staffMap[stName] = obj;
-        if (stId && !staffMap[stId]) staffMap[stId] = obj;
+        const obj = { ...color, label: sName || sId };
+        if (sName && !staffMap[sName]) staffMap[sName] = obj;
+        if (sId && !staffMap[sId]) staffMap[sId] = obj;
       });
 
       return staffMap;
@@ -182,83 +244,36 @@
       const box = document.getElementById('staff-legend-box');
       if (!box) return;
 
-      const uniqueStaffItems = [];
-      const seenLabels = new Set();
+      const uniqueItems = [];
+      const seen = new Set();
       Object.values(staffMap).forEach(item => {
-        if (item && item.label && !seenLabels.has(item.label)) {
-          seenLabels.add(item.label);
-          uniqueStaffItems.push(item);
+        if (item && item.label && !seen.has(item.label)) {
+          seen.add(item.label);
+          uniqueItems.push(item);
         }
       });
 
-      if (uniqueStaffItems.length === 0) {
+      if (uniqueItems.length <= 1) {
         box.innerHTML = '';
         return;
       }
 
-      box.innerHTML = uniqueStaffItems.map(item => `
-        <div class="flex items-center gap-1.5 bg-white px-3 py-1 rounded-full border border-brand-200/90 shadow-2xs">
-          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${item.dot};"></span>
-          <span class="font-bold text-brand-900 text-[11px]">${item.label}</span>
+      box.innerHTML = uniqueItems.map(item => `
+        <div class="flex items-center gap-1.5 bg-white px-2.5 py-0.5 rounded-full border border-black/5 shadow-2xs">
+          <span class="w-2 h-2 rounded-full" style="background-color: ${item.dot};"></span>
+          <span class="font-bold text-brand-900 text-[10.5px]">${item.label}</span>
         </div>
       `).join('');
-    }
-    
-    async function initSlots() {
-      try {
-        // 1. 抓取 store_settings 設定主檔
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/store_settings?store_id=eq.${CURRENT_STORE_ID}&select=*`, {
-          headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}` }
-        });
-        const data = await res.json();
-        storeInfo = (Array.isArray(data) && data.length > 0) ? data[0] : {};
-
-        let storeName = storeInfo.display_title || storeInfo.settings?.storeName;
-        
-        // 2. 嘗試讀取店名（附帶容錯保護）
-        if (!storeName) {
-          try {
-            const sRes = await fetch(`${SUPABASE_URL}/rest/v1/stores?id=eq.${CURRENT_STORE_ID}&select=store_name`, {
-              headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}` }
-            });
-            const sData = await sRes.json();
-            if (Array.isArray(sData) && sData.length > 0) storeName = sData[0].store_name;
-          } catch(e) {}
-        }
-
-        document.getElementById('store-title').innerText = storeName || "沙龍預約時間表";
-        document.getElementById('btn-to-main-booking').href = `index.html?store_id=${CURRENT_STORE_ID}`;
-
-        // 3. 讀取發布之時段清單
-        const rawSlots = storeInfo.published_slots || storeInfo.settings?.published_slots || [];
-        allSlots = Array.isArray(rawSlots) ? rawSlots : [];
-
-        // 依發布清單第一筆自動對齊年月
-        if (allSlots.length > 0 && allSlots[0].date) {
-          const parts = allSlots[0].date.replace(/\//g, '-').split('-');
-          if (parts.length >= 2) {
-            calYear = parseInt(parts[0], 10);
-            calMonth = parseInt(parts[1], 10);
-          }
-        }
-
-        renderStaffLegend();
-        renderMainView();
-      } catch (err) {
-        console.error("載入異常:", err);
-        // 容錯渲染
-        renderMainView();
-      }
     }
 
     function setViewMode(mode) {
       activeView = mode;
       document.getElementById('tab-cal').className = mode === 'calendar' 
-        ? "px-3 py-1 rounded-xl text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95" 
-        : "px-3 py-1 rounded-xl text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95";
+        ? "px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95" 
+        : "px-2.5 py-0.5 rounded-lg text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95";
       document.getElementById('tab-list').className = mode === 'list' 
-        ? "px-3 py-1 rounded-xl text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95" 
-        : "px-3 py-1 rounded-xl text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95";
+        ? "px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#8C7355] text-white shadow-xs transition active:scale-95" 
+        : "px-2.5 py-0.5 rounded-lg text-xs font-bold text-brand-700 hover:text-brand-900 transition active:scale-95";
       renderMainView();
     }
 
@@ -277,15 +292,14 @@
       if (!container) return;
 
       if (activeView === 'calendar') {
-        renderMultiStaffCalendar(container);
+        renderCalendarLikePic5(container);
       } else {
         renderListView(container);
       }
     }
 
-    // 🌟 核心月曆：嚴格依 published_slots 渲染，有勾選才印、特殊備註白底紅字醒目呈現
-    // 🌟 簡潔無遮擋排版：純色塊代表專員（免印名字）、移除多重內框、文字放大且完整呈現
-    function renderMultiStaffCalendar(container) {
+    // 🌟 圖 5 風格排版：星期橫向吃滿、細扁高密度長條（高 15px）、整齊不爆版
+    function renderCalendarLikePic5(container) {
       const daysInMonth = new Date(calYear, calMonth, 0).getDate();
       const firstDayWeek = new Date(calYear, calMonth - 1, 1).getDay();
       const staffMap = getStaffColorMapping();
@@ -293,7 +307,7 @@
       let cellsHtml = '';
 
       for (let i = 0; i < firstDayWeek; i++) {
-        cellsHtml += `<div class="bg-[#F8F5F2]/50 min-h-[96px] border-b border-r border-[#EFECE8] p-0.5"></div>`;
+        cellsHtml += `<div class="bg-black/[0.02] min-h-[78px] border-b border-r border-[#E8DFD5]/60 p-0.5"></div>`;
       }
 
       for (let d = 1; d <= daysInMonth; d++) {
@@ -310,42 +324,37 @@
           return stdSlash === daySlash;
         }).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
-        const isFull = daySlots.some(s => s.isFull || (s.note && s.note.includes('滿')));
+        // 🌟 額滿判定：支援整日標記或 note 包含滿
+        const isFull = daySlots.some(s => s.isFullDay || s.isFull || (s.note && s.note.includes('滿')));
 
         cellsHtml += `
-          <div class="bg-white min-h-[96px] border-b border-r border-[#EFECE8] p-1 flex flex-col justify-start relative select-none">
-            <div class="flex justify-between items-center mb-1 px-0.5">
-              <span class="text-[11px] font-mono font-black ${isFull ? 'text-gray-400' : 'text-brand-900'}">${d}</span>
-              ${isFull ? `<span class="bg-amber-100 text-amber-900 text-[8px] font-black px-1 rounded">滿</span>` : ''}
+          <div class="bg-white min-h-[78px] border-b border-r border-[#E8DFD5]/60 p-0.5 flex flex-col justify-start relative select-none">
+            <div class="flex justify-between items-center mb-0.5 px-0.5">
+              <span class="text-[9.5px] font-mono font-black ${isFull ? 'text-gray-400' : 'text-brand-900'}">${d}</span>
+              ${isFull ? `<span class="bg-[#FEF3C7] text-[#92400E] text-[7px] font-black px-1 rounded-sm leading-tight">滿</span>` : ''}
             </div>
 
-            <!-- 時段條：顏色代表專員，純文字 1~2 行呈現，字體不換行不截斷 -->
-            <div class="flex flex-col gap-1 w-full">
-              ${daySlots.map(s => {
+            <!-- 時段條：比照圖 5 細扁寬版條狀呈現 -->
+            <div class="flex flex-col gap-[2px] w-full">
+              ${isFull ? `
+                <div class="w-full text-center py-1 text-[7.5px] font-bold text-amber-800/80 bg-amber-50 rounded-sm">
+                  本日已額滿
+                </div>
+              ` : daySlots.map(s => {
                 const note = (s.note || '').trim();
                 const nameKey = String(s.staffName || '').trim();
                 const idKey = String(s.staffId || '').trim();
                 const staffColor = staffMap[nameKey] || staffMap[idKey] || STAFF_COLORS[0];
-                const hasSpecialNote = Boolean(note && !note.includes('常態'));
-
-                let bgStyle = staffColor.bg;
-                let textStyle = staffColor.text;
-                let borderStyle = staffColor.border;
-
-                if (s.isFull) {
-                  bgStyle = '#FEF3C7';
-                  textStyle = '#92400E';
-                  borderStyle = '#FCD34D';
-                }
+                const hasSpecial = Boolean(note && !note.includes('常態'));
 
                 const targetUrl = `index.html?store_id=${CURRENT_STORE_ID}&date=${encodeURIComponent(daySlash)}&time=${encodeURIComponent(s.time)}` + (s.staffId ? `&staff=${encodeURIComponent(s.staffId)}` : '');
 
                 return `
                   <a href="${targetUrl}" 
-                     style="background-color: ${bgStyle}; color: ${textStyle}; border: 1px solid ${borderStyle};" 
-                     class="w-full text-center py-1 px-0.5 rounded-lg transition active:scale-95 block shadow-2xs">
-                    <div class="font-mono text-[9.5px] font-black tracking-tight leading-none">${s.time}</div>
-                    ${hasSpecialNote ? `<div class="text-[8px] font-black leading-none mt-1 truncate">★ ${note}</div>` : ''}
+                     style="background-color: ${staffColor.bg}; color: ${staffColor.text}; border: 1px solid ${staffColor.border};" 
+                     class="w-full h-[15px] px-0.5 rounded-[3px] text-center flex items-center justify-center leading-none transition hover:opacity-90 active:scale-95 block truncate">
+                    <span class="font-mono text-[8px] font-black tracking-tight">${s.time}</span>
+                    ${hasSpecial ? `<span class="text-[7px] font-black ml-0.5 truncate scale-90">★${note}</span>` : ''}
                   </a>
                 `;
               }).join('')}
@@ -355,20 +364,20 @@
       }
 
       container.innerHTML = `
-        <div class="bg-white rounded-3xl border border-[#E8DFD5] shadow-xs overflow-hidden font-sans">
-          <div class="grid grid-cols-7 text-center py-2 border-b border-[#EFECE8] bg-[#FAF8F5] text-[11px] font-bold text-brand-800">
+        <div class="bg-white rounded-2xl border border-[#E8DFD5] shadow-xs overflow-hidden font-sans">
+          <div class="grid grid-cols-7 text-center py-1 border-b border-[#E8DFD5] bg-[${currentTheme.headBg}] text-[10px] font-bold text-brand-900">
             <span class="text-[#E02424]">週日</span>
             <span>週一</span><span>週二</span><span>週三</span><span>週四</span><span>週五</span>
             <span class="text-[#E02424]">週六</span>
           </div>
-          <div class="grid grid-cols-7 border-l border-t border-[#EFECE8] bg-[#EFECE8]">
+          <div class="grid grid-cols-7 border-l border-t border-[#E8DFD5] bg-[#E8DFD5]/40">
             ${cellsHtml}
           </div>
         </div>
       `;
     }
 
-    // 清單視圖
+    // 🌟 修復清單模式顯示「粉」之重大 Bug
     function renderListView(container) {
       const grouped = {};
       const staffMap = getStaffColorMapping();
@@ -381,29 +390,33 @@
 
       const days = Object.keys(grouped).sort();
       if (days.length === 0) {
-        container.innerHTML = '<div class="p-8 bg-white rounded-3xl border border-brand-200 text-center text-xs text-brand-500 font-mono shadow-xs">目前尚無開放時段</div>';
+        container.innerHTML = '<div class="p-8 bg-white rounded-2xl border border-brand-200 text-center text-xs text-brand-500 font-mono">目前尚無開放時段</div>';
         return;
       }
 
       container.innerHTML = days.map(d => {
         const items = grouped[d].sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
         return `
-          <div class="bg-white p-3.5 rounded-3xl border border-[#E8DFD5] shadow-xs space-y-2.5 mb-2.5 font-sans">
-            <div class="flex justify-between items-center border-b border-brand-100 pb-1.5 text-xs font-bold text-brand-900">
+          <div class="bg-white p-3 rounded-2xl border border-[#E8DFD5] shadow-xs space-y-2 mb-2 font-sans">
+            <div class="flex justify-between items-center border-b border-brand-100 pb-1 text-xs font-bold text-brand-900">
               <span class="font-mono text-sm">${d}</span>
               <span class="text-[10px] bg-brand-100 px-2 py-0.5 rounded-full font-mono text-brand-800 font-bold">剩 ${items.length} 席</span>
             </div>
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-3 gap-1.5">
               ${items.map(s => {
-                const stKey = s.staffId || s.staffName || '';
-                const staffColor = staffMap[stKey] || STAFF_COLORS[0];
+                const nameKey = String(s.staffName || '').trim();
+                const idKey = String(s.staffId || '').trim();
+                const staffColor = staffMap[nameKey] || staffMap[idKey] || STAFF_COLORS[0];
                 const note = (s.note || '').trim();
                 const url = `index.html?store_id=${CURRENT_STORE_ID}&date=${encodeURIComponent(d)}&time=${encodeURIComponent(s.time)}` + (s.staffId ? `&staff=${encodeURIComponent(s.staffId)}` : '');
 
+                // 🌟 修正重點：絕不印出「粉」，若無備註直接顯示專員名字或常態
+                const displayText = note ? `★ ${note}` : (staffColor.label || '常態可約');
+
                 return `
-                  <a href="${url}" style="background-color: ${staffColor.bg}; color: ${staffColor.text}; border-color: ${staffColor.border};" class="p-2 border rounded-2xl text-center font-mono transition flex flex-col justify-center items-center shadow-2xs hover:shadow-xs active:scale-95">
+                  <a href="${url}" style="background-color: ${staffColor.bg}; color: ${staffColor.text}; border: 1px solid ${staffColor.border};" class="p-2 rounded-xl text-center font-mono transition flex flex-col justify-center items-center shadow-2xs active:scale-95">
                     <span class="font-bold text-xs">${s.time}</span>
-                    <span class="text-[9px] font-black mt-0.5 truncate max-w-full">${note ? `★ ${note}` : staffColor.name}</span>
+                    <span class="text-[8.5px] font-black mt-0.5 truncate max-w-full">${displayText}</span>
                   </a>
                 `;
               }).join('')}
@@ -411,6 +424,49 @@
           </div>
         `;
       }).join('');
+    }
+
+    // 🌟 一鍵生成 9:16 IG 限動圖片並下載或長按儲存
+    async function captureStoryImage() {
+      const target = document.getElementById('story-capture-target');
+      const paletteBar = document.getElementById('theme-color-palette-bar');
+      const footerBtn = document.getElementById('page-footer-actions');
+
+      // 截圖前暫時隱藏色盤工具列與按鈕
+      if (paletteBar) paletteBar.style.display = 'none';
+      if (footerBtn) footerBtn.style.display = 'none';
+
+      try {
+        const canvas = await html2canvas(target, {
+          scale: 2, // 2倍高畫質
+          useCORS: true,
+          backgroundColor: currentTheme.cardBg
+        });
+
+        // 恢復工具列
+        if (paletteBar) paletteBar.style.display = 'flex';
+        if (footerBtn) footerBtn.style.display = 'block';
+
+        const imgData = canvas.toDataURL("image/png");
+
+        // 跳出長按存圖或下載彈窗
+        const modal = document.createElement('div');
+        modal.className = "fixed inset-0 z-50 bg-black/80 flex flex-col items-center justify-center p-4";
+        modal.innerHTML = `
+          <div class="bg-white p-3 rounded-2xl max-w-xs w-full text-center space-y-2">
+            <div class="text-xs font-bold text-gray-700">📸 請長按下方圖片儲存或轉發限動</div>
+            <img src="${imgData}" class="w-full rounded-xl shadow-md max-h-[70vh] object-contain mx-auto">
+            <button type="button" onclick="this.closest('.fixed').remove()" class="w-full py-2 bg-brand-500 text-white font-bold rounded-xl text-xs">
+              關閉返回
+            </button>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      } catch(e) {
+        if (paletteBar) paletteBar.style.display = 'flex';
+        if (footerBtn) footerBtn.style.display = 'block';
+        alert('截圖生成中，請稍後重試');
+      }
     }
 
     window.onload = initSlots;
