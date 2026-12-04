@@ -1199,6 +1199,18 @@ body.nav-hidden footer {
             </div>
           </div>
 
+          <!-- 空檔頁面風格色系選擇 -->
+<div class="p-3 bg-white rounded-2xl border border-brand-200 shadow-2xs mb-3">
+  <div class="flex justify-between items-center mb-2">
+    <span class="text-xs font-bold text-brand-900 flex items-center gap-1.5">
+      <i class="fa-solid fa-palette text-theme-primary"></i> 預約時間表風格配色
+    </span>
+    <span class="text-[10px] text-brand-500 font-bold" id="selected-theme-name-label">莫蘭迪深粉</span>
+  </div>
+  <!-- 🌟 關鍵：必須有這一行裝按鈕 -->
+  <div class="flex items-center gap-2 overflow-x-auto pb-1" id="admin-slot-theme-selector"></div>
+</div>
+          
           <div>
             <label class="block text-xs font-bold text-brand-800 mb-1.5">勾選欲釋出時段：</label>
             <div id="slot-picker-checkboxes" class="grid grid-cols-3 sm:grid-cols-4 gap-2">
@@ -4486,6 +4498,7 @@ async function checkPin() {
       // 🌟 初始化空檔月曆與專員色票
   if (typeof renderSlotsMasterInterface === 'function') {
     renderSlotsMasterInterface();
+    renderAdminSlotThemeSelector();
   }
 }
 
@@ -5173,7 +5186,11 @@ function switchPage(pageId, el) {
   if (pageId === 'add') renderQuickAddServices();
   if (pageId === 'marketing') loadMarketingCenter();
   if (pageId === 'reviews') { loadAdminReviews(); renderReviewTagsManager(); }
-  if (pageId === 'slots') handleSlotRangeChange();
+  if (pageId === 'slots') {
+    handleSlotRangeChange();
+    renderSlotsMasterInterface();
+    renderAdminSlotThemeSelector(); // 👈 補上這行，點進分頁才會把按鈕畫出來！
+  }
   if (pageId === 'subscription') renderSubscriptionUI();
   if (pageId === 'overview') {
     const now = new Date();
@@ -5369,11 +5386,8 @@ function switchOverviewStaffTab(staffId) {
 }
 
 // ========================================================
-// 🌟【甘特圖專業修復版】：修復幽靈重複複製 + 真·時間軸凍結 + 全屏一頁看完全員
-// ========================================================
-// ========================================================
-// 🌟【沙龍單欄半透明層疊看板】：符合圖三老闆指定規格
-// 1. 單欄滿版不分拆 2. 半透明透出時間軸 3. 集中頂部(時間 代號 / 姓名) 4. 10分鐘超短自適應
+// 🌟【排程總覽終極修復】：半小時一格（四格改兩格）、全屏高密度不滑動、
+// 服務項目縮短留空間、疊單智能錯開保證點擊、點色塊直接修改並同步
 // ========================================================
 function renderOverviewGridCanvas() {
   const canvas = document.getElementById('overview-grid-canvas');
@@ -5401,9 +5415,8 @@ function renderOverviewGridCanvas() {
   }
 
   // ========================================================
-  // 1. 營業時間與時間軸自動延伸計算（修正變數宣告順序，解決無法載入）
+  // 1. 營業時間與時間軸自動延伸計算（四格：每 15 分鐘一格）
   // ========================================================
-  // 🌟 提前取出今日有效預約，供後續延伸時段安全運算
   const apptsToday = (backendData.appointments || []).filter(a => {
     const aDate = String(a.date || '').replace(/-/g, '/').trim();
     return aDate === targetDateSlash && a.status !== '已取消' && a.status !== '婉拒';
@@ -5411,14 +5424,13 @@ function renderOverviewGridCanvas() {
 
   const rawStartTime = backendData.settings?.shiftStartTime || backendData.settings?.shift_start_time || '09:00';
   const rawEndTime = backendData.settings?.shiftEndTime || backendData.settings?.shift_end_time || '19:00';
-  const interval = 15; // 15 分鐘一格
+  const interval = 30; // 🌟 15 分鐘一格（每小時 4 格）
 
   const [rawSH, rawSM] = rawStartTime.split(':').map(Number);
   const [rawEH, rawEM] = rawEndTime.split(':').map(Number);
   const storeOpenMinutes = rawSH * 60 + (rawSM || 0);
   const lastOrderMinutes = rawEH * 60 + (rawEM || 0);
 
-  // 時間軸自動延伸：至少延伸至最後接單後 90 分鐘，若有更晚結束的預約則動態涵蓋
   let maxApptEndMin = lastOrderMinutes + 90;
   apptsToday.forEach(a => {
     const [ah, am] = (a.time || '09:00').split(':').map(Number);
@@ -5430,7 +5442,7 @@ function renderOverviewGridCanvas() {
   const timelineEndMinutes = Math.ceil(maxApptEndMin / 60) * 60;
   const totalSlotsCount = Math.ceil((timelineEndMinutes - timelineStartMinutes) / interval);
 
-  const slotHeight = isFitMode ? 24 : 32; 
+  const slotHeight = isFitMode ? 20 : 36; 
   const totalTimelineHeight = totalSlotsCount * slotHeight;
   
   const staffColStyle = isFitMode 
@@ -5473,7 +5485,7 @@ function renderOverviewGridCanvas() {
     </div>
   `).join('');
 
-  // 🌟【核心渲染】：智慧分軌並排
+  // 🌟【核心渲染】：智慧分軌並排與半透明色塊
   let staffColumnsHtml = displayStaffList.map((st, staffIdx) => {
     const stAppts = apptsToday.filter(a => {
       const aStaff = String(a.staffName || '').trim();
@@ -5493,16 +5505,11 @@ function renderOverviewGridCanvas() {
       return { ...a, startMin, endMin: startMin + dur, dur, isGroupA };
     });
 
-    // ==========================================
-    // 🌟【這裡就是處理 stAppts 的地方】
-    // 邏輯：平時維持單排層疊；只有「完全相同起始時間」（同起點）才自動左右雙排
-    // ==========================================
     const startCounts = {};
     stAppts.forEach(a => {
       startCounts[a.startMin] = (startCounts[a.startMin] || 0) + 1;
     });
 
-    // 依時長由長到短排序：讓長單先渲染在底層，短單/插單疊在頂層
     const sortedAppts = [...stAppts].sort((a, b) => b.dur - a.dur);
 
     const timeColTracker = {};
@@ -5512,21 +5519,19 @@ function renderOverviewGridCanvas() {
       const sameStartCount = startCounts[appt.startMin] || 1;
       
       if (sameStartCount > 1) {
-        // 🌟 只有「完全相同起始時間」（例如兩人都在 11:30）才自動左右並排
         const currentIdx = timeColTracker[appt.startMin] || 0;
         timeColTracker[appt.startMin] = currentIdx + 1;
 
         appt.totalCols = sameStartCount;
         appt.colIndex = currentIdx;
       } else {
-        // 🌟 時段錯開（如 09:30 與 09:45）：維持 100% 滿版單排層疊，乾淨俐落！
         appt.totalCols = 1;
         appt.colIndex = 0;
       }
       processedAppts.push(appt);
     });
 
-    // 渲染色塊卡片
+    // 渲染色塊卡片（還原半透明、白邊框與毛玻璃層次）
     let apptCardsHtml = processedAppts.map((a, zIdx) => {
       const slotUnitsFromStart = (a.startMin - timelineStartMinutes) / interval;
       const topOffset = slotUnitsFromStart * slotHeight;
@@ -5545,7 +5550,6 @@ function renderOverviewGridCanvas() {
         displaySvc = `${displaySvc}+${svcParts.length - 1}`;
       }
 
-      // 寬度動態計算
       const totalCols = Number(a.totalCols) || 1;
       const colIdx = Number(a.colIndex) || 0;
       let posStyle = 'left: 2px; right: 2px; width: calc(100% - 4px);';
@@ -5583,7 +5587,6 @@ function renderOverviewGridCanvas() {
             const hh = String(Math.floor(m / 60)).padStart(2, '0');
             const mm = String(m % 60).padStart(2, '0');
             const isHourLine = (mm === '00');
-            // 判斷是否為允許進場接單時段（小於開門時間 或 大於最後接單時間）
             const isAfterLastOrder = (m >= lastOrderMinutes);
             const isClosedSlot = (m < storeOpenMinutes);
             
@@ -5618,26 +5621,23 @@ function renderOverviewGridCanvas() {
 }
     
 // ========================================================
-// 莫蘭迪 6 階循環色票（粉橙黃綠藍紫）＋ 灰階加深循環
-// ========================================================
-const STRICT_MORANDI_PALETTE = [
-  // 第 1 輪 (經典莫蘭迪柔彩色)
-  { bg: '#FF6B8B', border: '#E0486A', text: '#FFFFFF' }, // 0. 鮮亮草莓粉
-  { bg: '#4A90E2', border: '#2D72C4', text: '#FFFFFF' }, // 1. 晴空亮天藍
-  { bg: '#20C997', border: '#0FA77B', text: '#FFFFFF' }, // 2. 鮮亮薄荷綠
-  { bg: '#FD7E14', border: '#E06200', text: '#FFFFFF' }, // 3. 活潑陽光橘
-  { bg: '#EAB308', border: '#CA8A04', text: '#3D3126' }, // 4. 醒目芥末黃
-  { bg: '#9333EA', border: '#7E22CE', text: '#FFFFFF' }, // 5. 亮紫色
-  { bg: '#06B6D4', border: '#0891B2', text: '#FFFFFF' }, // 6. 亮青藍
-  { bg: '#E11D48', border: '#BE123C', text: '#FFFFFF' }, // 7. 亮玫瑰紅
-  // 第 2 輪 (灰階加深沉穩色，項目過多時自動遞補)
-  { bg: '#BA8B8B', border: '#A87979', text: '#FFFFFF' }, // 6. 灰陶粉
-  { bg: '#C28B75', border: '#AF7761', text: '#FFFFFF' }, // 7. 焦糖灰橙
-  { bg: '#C4AE6C', border: '#B09B59', text: '#3D3126' }, // 8. 灰芥末黃
-  { bg: '#7D987D', border: '#6B866B', text: '#FFFFFF' }, // 9. 灰墨綠
-  { bg: '#778D9B', border: '#657B89', text: '#FFFFFF' }, // 10. 灰板岩藍
-  { bg: '#968197', border: '#846F85', text: '#FFFFFF' }  // 11. 深灰紫
-];
+    // 🌟 總覽莫蘭迪色系（順序：紅、藍、黃、紫、綠；第二輪：灰階紅、藍、黃、紫、綠）
+    // ========================================================
+    const STRICT_MORANDI_PALETTE = [
+      // 第 1 輪：莫蘭迪紅、藍、黃、紫、綠（避開紅橘撞色）
+      { bg: '#E69A9A', border: '#C97B7B', text: '#FFFFFF' }, // 1. 莫蘭迪紅
+      { bg: '#8FAEC9', border: '#7192B0', text: '#FFFFFF' }, // 2. 莫蘭迪藍
+      { bg: '#E5C67D', border: '#C9A95E', text: '#3D3126' }, // 3. 莫蘭迪黃
+      { bg: '#B29BC9', border: '#957EAD', text: '#FFFFFF' }, // 4. 莫蘭迪紫
+      { bg: '#8EB89E', border: '#719B81', text: '#FFFFFF' }, // 5. 莫蘭迪綠
+
+      // 第 2 輪：灰階莫蘭迪紅、藍、黃、紫、綠（專員較多時自動啟用）
+      { bg: '#C4A7A7', border: '#A88A8A', text: '#FFFFFF' }, // 6. 灰階紅
+      { bg: '#9AAAB8', border: '#7E8F9E', text: '#FFFFFF' }, // 7. 灰階藍
+      { bg: '#C7BA99', border: '#ABA07E', text: '#3D3126' }, // 8. 灰階黃
+      { bg: '#A89DB3', border: '#8D8299', text: '#FFFFFF' }, // 9. 灰階紫
+      { bg: '#99ADA0', border: '#7D9285', text: '#FFFFFF' }  // 10. 灰階綠
+    ];
 
 const serviceColorMapCache = {};
 let serviceColorCounter = 0;
@@ -11178,25 +11178,22 @@ if (peakChartBox) {
     let slotCalMonth = 11;
 
     // ========================================================
-    // 【專員質感色系智慧引擎 - 後台】
-    // 規則：依專員順序自動配對 粉 / 黃 / 紫 / 藍 / 綠；
-    // 超過 5 位專員自動改用對應的 灰階粉 / 灰黃 / 灰紫 / 灰藍 / 灰綠。
-    // 圖例圓點與月曆色塊共用同一套色票，徹底消除舊色殘留。
+    // 🌟 空檔專員莫蘭迪色系（順序：紅、藍、黃、紫、綠；第二輪：灰階紅、藍、黃、紫、綠）
     // ========================================================
     const SLOT_STAFF_PALETTE = [
-      // 第 1 輪：質感柔色（粉、黃、紫、藍、綠）
-      { bg: '#FFE4E6', text: '#9F1239', dot: '#F472B6', border: '#FBCFE8', name: '粉' }, // 1. 質感粉
-      { bg: '#FEF3C7', text: '#92400E', dot: '#FBBF24', border: '#FDE68A', name: '黃' }, // 2. 質感黃
-      { bg: '#F3E8FF', text: '#6B21A8', dot: '#C084FC', border: '#E9D5FF', name: '紫' }, // 3. 質感紫
-      { bg: '#E0F2FE', text: '#0369A1', dot: '#38BDF8', border: '#BAE6FD', name: '藍' }, // 4. 質感藍
-      { bg: '#DCFCE7', text: '#15803D', dot: '#4ADE80', border: '#BBF7D0', name: '綠' }, // 5. 質感綠
+      // 第 1 輪：莫蘭迪紅、藍、黃、紫、綠
+      { bg: '#F7E1E1', text: '#8C3B3B', dot: '#D97B7B', border: '#E8C2C2', name: '莫蘭迪紅' },
+      { bg: '#DFEAF2', text: '#385873', dot: '#7B9EB8', border: '#C2D5E3', name: '莫蘭迪藍' },
+      { bg: '#F7EED4', text: '#7A5E22', dot: '#D4B26A', border: '#E8DAA9', name: '莫蘭迪黃' },
+      { bg: '#EAE2F2', text: '#5A4170', dot: '#9E82B5', border: '#D3C7E0', name: '莫蘭迪紫' },
+      { bg: '#DFEDE4', text: '#386348', dot: '#7BA38A', border: '#C1DBCA', name: '莫蘭迪綠' },
 
-      // 第 2 輪：灰階質感色（超過 5 人自動啟用：灰粉、灰黃、灰紫、灰藍、灰綠）
-      { bg: '#EDE4E6', text: '#6E4752', dot: '#A68891', border: '#D8C5CB', name: '灰粉' }, // 6. 灰階粉
-      { bg: '#ECE5D8', text: '#665A43', dot: '#A3957A', border: '#D6CCBA', name: '灰黃' }, // 7. 灰階黃
-      { bg: '#E8E3ED', text: '#574966', dot: '#8E7FA1', border: '#C9C0D4', name: '灰紫' }, // 8. 灰階紫
-      { bg: '#DDE5EB', text: '#425969', dot: '#7A94A6', border: '#BDCBD4', name: '灰藍' }, // 9. 灰階藍
-      { bg: '#DFE7E2', text: '#42594A', dot: '#7B9685', border: '#BECBC2', name: '灰綠' }  // 10. 灰階綠
+      // 第 2 輪：灰階莫蘭迪紅、藍、黃、紫、綠
+      { bg: '#EAE2E2', text: '#694E4E', dot: '#A68888', border: '#D4C8C8', name: '灰階紅' },
+      { bg: '#E0E6EB', text: '#4B5B69', dot: '#8799A8', border: '#C6D0D9', name: '灰階藍' },
+      { bg: '#EAE6DC', text: '#615946', dot: '#A39A82', border: '#D4CFC2', name: '灰階黃' },
+      { bg: '#E5E1EA', text: '#544D5E', dot: '#91889E', border: '#CCC7D4', name: '灰階紫' },
+      { bg: '#E0E7E3', text: '#4A5E52', dot: '#859C8E', border: '#C5D1CA', name: '灰階綠' }
     ];
 
     function getSlotStaffColorMap() {
@@ -11441,41 +11438,119 @@ if (peakChartBox) {
         confirmButtonText: '統一加入儲存',
         cancelButtonText: '關閉',
         confirmButtonColor: '#8C7355',
-        preConfirm: () => {
-          const staffId = document.getElementById('swal-batch-staff')?.value;
-          const selectedTimes = Array.from(document.querySelectorAll('.swal-time-cb:checked')).map(cb => cb.value);
-          const note = document.getElementById('swal-batch-note')?.value?.trim() || '';
-          const isFull = document.getElementById('swal-batch-full')?.checked || false;
+        // 在 openBatchSlotModal 內的 preConfirm 替換為：
+preConfirm: () => {
+  const staffId = document.getElementById('swal-batch-staff')?.value;
+  const selectedTimes = Array.from(document.querySelectorAll('.swal-time-cb:checked')).map(cb => cb.value);
+  const note = document.getElementById('swal-batch-note')?.value?.trim() || '';
+  const isFull = document.getElementById('swal-batch-full')?.checked || false;
 
-          if (selectedTimes.length === 0 && !isFull) {
-            Swal.showValidationMessage('請至少勾選一個時段！');
-            return false;
-          }
-          return { staffId, selectedTimes, note, isFull };
-        }
+  // 🌟 若勾選已額滿，即使沒有選時段也允許通過
+  if (selectedTimes.length === 0 && !isFull) {
+    Swal.showValidationMessage('請至少勾選一個時段或勾選標記已額滿！');
+    return false;
+  }
+  return { staffId, selectedTimes, note, isFull };
+}
       }).then(r => {
-        if (r.isConfirmed && r.value) {
-          const { staffId, selectedTimes, note, isFull } = r.value;
-          const staff = staffList.find(s => s.id === staffId);
-          const staffName = staff ? staff.name : '';
+        // 替換原有的迴圈加入邏輯為：
+if (r.isConfirmed && r.value) {
+  const { staffId, selectedTimes, note, isFull } = r.value;
+  const staff = staffList.find(s => s.id === staffId);
+  const staffName = staff ? staff.name : '';
 
-          selectedTimes.forEach(t => {
-            // 覆蓋同日、同時段、同專員紀錄
-            pendingSlotsList = pendingSlotsList.filter(s => !(s.date === dayStr && s.time === t && s.staffId === staffId));
-            pendingSlotsList.push({
-              date: dayStr,
-              time: t,
-              note: note,
-              staffId: staffId,
-              staffName: staffName,
-              isFull: isFull
-            });
-          });
-
-          renderSlotsMasterInterface();
-        }
+  if (isFull && selectedTimes.length === 0) {
+    // 🌟 免選時段，直接掛整日額滿
+    pendingSlotsList = pendingSlotsList.filter(s => !(s.date === dayStr && s.staffId === staffId));
+    pendingSlotsList.push({
+      date: dayStr,
+      time: "整日",
+      note: "額滿",
+      staffId: staffId,
+      staffName: staffName,
+      isFull: true
+    });
+  } else {
+    selectedTimes.forEach(t => {
+      pendingSlotsList = pendingSlotsList.filter(s => !(s.date === dayStr && s.time === t && s.staffId === staffId));
+      pendingSlotsList.push({
+        date: dayStr,
+        time: t,
+        note: note,
+        staffId: staffId,
+        staffName: staffName,
+        isFull: isFull
+      });
+    });
+  }
+  renderSlotsMasterInterface();
+}
       });
     }
+
+    // ========================================================
+// 🌟 智慧掃描區間空檔（比對已有預約，一鍵載入未約時段）
+// ========================================================
+function scanAvailableSlotsInRange() {
+  const sDate = document.getElementById('slot-start-date')?.value;
+  const eDate = document.getElementById('slot-end-date')?.value;
+  if (!sDate || !eDate) {
+    return Swal.fire('請先選擇開始與結束日期', '', 'warning');
+  }
+
+  const bookedSet = new Set();
+  (backendData.appointments || []).forEach(b => {
+    if (b.status === '已取消' || b.status === '婉拒') return;
+    const d = (b.date || '').replace(/-/g, '/');
+    const t = (b.time || '').slice(0, 5);
+    bookedSet.add(`${d}_${t}`);
+  });
+
+  const standardTimes = ["10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00"];
+  const matchedSlots = [];
+
+  let cur = new Date(sDate);
+  const endD = new Date(eDate);
+
+  while (cur <= endD) {
+    const y = cur.getFullYear();
+    const m = String(cur.getMonth() + 1).padStart(2, '0');
+    const d = String(cur.getDate()).padStart(2, '0');
+    const dSlash = `${y}/${m}/${d}`;
+
+    standardTimes.forEach(t => {
+      if (!bookedSet.has(`${dSlash}_${t}`)) {
+        matchedSlots.push({ date: dSlash, time: t });
+      }
+    });
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  Swal.fire({
+    title: `比對出 ${matchedSlots.length} 個空白時段！`,
+    text: '已自動扣除現有預約，是否將這批未預約時段全選載入發布清單？',
+    icon: 'success',
+    showCancelButton: true,
+    confirmButtonText: '全選並載入',
+    confirmButtonColor: '#8C7355',
+    cancelButtonText: '取消'
+  }).then(r => {
+    if (r.isConfirmed) {
+      const staffList = (backendData.settings?.staffList || []).filter(s => s.id !== 'all');
+      const staff = staffList[0] || { id: 'all', name: '全店' };
+      matchedSlots.forEach(slot => {
+        pendingSlotsList.push({
+          date: slot.date,
+          time: slot.time,
+          staffId: staff.id,
+          staffName: staff.name,
+          note: ''
+        });
+      });
+      renderSlotsMasterInterface();
+    }
+  });
+}
 
     function deleteExistingSlot(d, t, stId) {
       pendingSlotsList = pendingSlotsList.filter(s => !((s.date || '').replace(/-/g, '/') === (d || '').replace(/-/g, '/') && s.time === t && s.staffId === stId));
@@ -11532,9 +11607,10 @@ if (peakChartBox) {
         pendingSlotsList = normalizedSlots;
 
         await directSupabasePatch('store_settings', `store_id=eq.${CURRENT_STORE_ID}`, {
-          published_slots: normalizedSlots,
-          updated_at: new Date().toISOString()
-        });
+  published_slots: pendingSlotsList,
+  slot_theme_id: selectedSlotThemeId, // 👈 儲存老闆選定的風格
+  updated_at: new Date().toISOString()
+});
 
         if (!backendData.settings) backendData.settings = {};
         backendData.settings.published_slots = normalizedSlots;
@@ -13276,56 +13352,153 @@ function createThemedBookingCard(themeKey, data) {
 }
 
   // ========================================================
-// 🌟【一鍵釋出時段】openAppointmentDetailModal — 支援現場快速刪單釋出
-// ========================================================
-// ========================================================
-// 🌟【排程明細彈窗】：補上 LINE 稱呼與一鍵複製
+// 🌟【總覽色塊明細彈窗】：直接提供所有欄位修改、備註輸入與刪除釋出，三方即時同步
 // ========================================================
 function openAppointmentDetailModal(apptId, name, phone, service, price, time, duration, lineName = '') {
-  const currentRole = window.currentUserRole || localStorage.getItem('zy_admin_role') || 'owner';
-  
-  // 若未傳入 lineName，自動從本地快取補撈
-  if (!lineName) {
-    const matchedAppt = (backendData.appointments || []).find(a => String(a.id) === String(apptId));
-    lineName = matchedAppt?.lineName || matchedAppt?.line_name || '';
-  }
+  const appts = backendData.appointments || [];
+  const b = appts.find(item => String(item.id) === String(apptId));
+  if (!b) return;
+
+  const services = backendData.services || [];
+  const staffList = (backendData.settings?.staffList || []).filter(s => s && s.id !== 'all');
+
+  const serviceOptionsHtml = services.map(s => {
+    const isSel = (b.service || '').includes(s.name);
+    return `<option value="${s.name}" data-price="${s.price || 0}" ${isSel ? 'selected' : ''}>${s.name} (NT$ ${s.price || 0})</option>`;
+  }).join('');
+
+  const staffOptionsHtml = staffList.map(st => {
+    const isSel = (b.staffId === st.id || b.staffName === st.name);
+    return `<option value="${st.id}" ${isSel ? 'selected' : ''}>${st.name}</option>`;
+  }).join('');
+
+  const dPart = (b.date || '').replace(/\//g, '-');
+  const tPart = (b.time || '12:00').slice(0, 5);
 
   Swal.fire({
-    title: `📋 預約排程明細`,
+    title: '📋 預約排程明細與修改',
     html: `
-      <div class="text-left text-xs space-y-2.5 p-1 font-sans">
-        <div class="p-3 bg-brand-50 rounded-2xl border border-brand-200 space-y-1.5 leading-relaxed">
-          <div class="flex justify-between items-center text-sm font-black text-brand-900 border-b border-brand-200/60 pb-1">
-            <span>${name}</span>
-            <span class="text-xs text-theme-primary font-mono font-bold">${time} (${duration}分鐘)</span>
+      <div class="text-left text-xs space-y-2.5 p-1 font-sans text-brand-900">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">顧客姓名</label>
+            <input type="text" id="edit-ov-name" class="swal2-input !m-0 !w-full !text-xs !h-9 font-bold" value="${b.name || ''}">
           </div>
-          <div class="flex justify-between items-center pt-0.5">
-            <span class="text-brand-700 font-mono">📞 電話：<b>${phone || '無電話'}</b></span>
-            <!-- 🌟 補上 LINE 名稱 -->
-            <span class="flex items-center gap-1 font-bold text-brand-900">
-              <i class="fa-brands fa-line text-emerald-600 text-sm"></i>
-              LINE：<b class="text-emerald-800 bg-white px-2 py-0.5 rounded-lg border border-brand-200 font-mono">${lineName || '未填寫'}</b>
-            </span>
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">手機電話</label>
+            <input type="text" id="edit-ov-phone" class="swal2-input !m-0 !w-full !text-xs !h-9 font-mono" value="${b.phone || ''}">
           </div>
-          <div class="text-brand-800 font-bold">✂️ 項目：${service}</div>
-          <div class="text-emerald-800 font-bold font-mono">💰 實收預估：NT$ ${Number(price || 0).toLocaleString()} 元</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">服務專員</label>
+            <select id="edit-ov-staff" class="w-full p-2 border border-brand-200 rounded-xl bg-white font-bold text-xs outline-none">
+              ${staffOptionsHtml}
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">預估金額 (NT$)</label>
+            <input type="number" id="edit-ov-price" class="swal2-input !m-0 !w-full !text-xs !h-9 font-mono text-emerald-800 font-bold" value="${b.finalPrice || b.price || 0}">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-gray-700 mb-1">施作項目</label>
+          <select id="edit-ov-service" class="w-full p-2 border border-brand-200 rounded-xl bg-white font-bold text-xs outline-none" onchange="document.getElementById('edit-ov-price').value = this.options[this.selectedIndex].getAttribute('data-price') || 0">
+            ${serviceOptionsHtml}
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">預約日期</label>
+            <input type="date" id="edit-ov-date" class="w-full p-2 border border-brand-200 rounded-xl bg-white font-mono text-xs" value="${dPart}">
+          </div>
+          <div>
+            <label class="block font-bold text-gray-700 mb-1">時段時間</label>
+            <input type="time" id="edit-ov-time" class="w-full p-2 border border-brand-200 rounded-xl bg-white font-mono text-xs" value="${tPart}">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-gray-700 mb-1">預約備註 / 現場記錄</label>
+          <textarea id="edit-ov-notes" rows="2" class="w-full p-2 border border-brand-200 rounded-xl text-xs bg-brand-50/50 outline-none leading-relaxed" placeholder="填寫特殊需求或現場備註...">${b.notes || ''}</textarea>
         </div>
       </div>
     `,
-    showDenyButton: true,
     showCancelButton: true,
-    confirmButtonText: '結帳 / 完成施作',
-    denyButtonText: '🗑️ 刪除預約 (釋出時段)',
+    confirmButtonText: '💾 儲存並同步',
     cancelButtonText: '返回',
     confirmButtonColor: '#8C7355',
+    showDenyButton: true,
+    denyButtonText: '🗑️ 刪除預約 (釋出)',
     denyButtonColor: '#E11D48',
+    preConfirm: () => {
+      const nameVal = document.getElementById('edit-ov-name').value.trim();
+      const phoneVal = document.getElementById('edit-ov-phone').value.trim();
+      if (!nameVal || !phoneVal) {
+        Swal.showValidationMessage('請填寫姓名與電話');
+        return false;
+      }
+      return {
+        name: nameVal,
+        phone: phoneVal,
+        staffId: document.getElementById('edit-ov-staff').value,
+        staffName: document.getElementById('edit-ov-staff').options[document.getElementById('edit-ov-staff').selectedIndex].text,
+        service: document.getElementById('edit-ov-service').value,
+        price: Number(document.getElementById('edit-ov-price').value || 0),
+        date: document.getElementById('edit-ov-date').value,
+        time: document.getElementById('edit-ov-time').value,
+        notes: document.getElementById('edit-ov-notes').value.trim()
+      };
+    }
   }).then(async (result) => {
-    if (result.isConfirmed) {
-      openCheckoutModal(apptId, name, phone, service, price);
+    if (result.isConfirmed && result.value) {
+      Swal.showLoading();
+      const formVal = result.value;
+      const updatedTimeIso = `${formVal.date}T${formVal.time}:00+08:00`;
+      const payload = {
+        customer_name: formVal.name,
+        customer_phone: formVal.phone,
+        staff_id: formVal.staffId,
+        staff_name: formVal.staffName,
+        service_names: formVal.service,
+        price: formVal.price,
+        final_price: formVal.price,
+        appointment_time: updatedTimeIso,
+        notes: formVal.notes
+      };
+
+      try {
+        await directSupabasePatch('bookings', `id=eq.${apptId}`, payload);
+
+        // 同步更新記憶體
+        b.name = formVal.name;
+        b.phone = formVal.phone;
+        b.staffId = formVal.staffId;
+        b.staffName = formVal.staffName;
+        b.service = formVal.service;
+        b.price = formVal.price;
+        b.finalPrice = formVal.price;
+        b.date = formVal.date.replace(/-/g, '/');
+        b.time = formVal.time;
+        b.notes = formVal.notes;
+
+        // 🌟 三方即時同步重繪
+        renderOverviewGridCanvas();
+        renderCustomer();
+        renderCalendar();
+        if (selectedCalendarDate) showApptsInCalendar(selectedCalendarDate);
+
+        Swal.fire({ title: '已同步更新！', icon: 'success', timer: 1000, showConfirmButton: false });
+      } catch (err) {
+        Swal.fire('更新失敗', err.message, 'error');
+      }
     } else if (result.isDenied) {
       const confirmDelete = await Swal.fire({
         title: '確定要取消並釋出此時段？',
-        text: `取消後，【${name}】的時段將立即恢復為空檔，供其他顧客預約或現場插單。`,
+        text: `取消後，【${b.name}】的時段將立即恢復為空檔。`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonText: '確定取消釋出',
@@ -13337,21 +13510,68 @@ function openAppointmentDetailModal(apptId, name, phone, service, price, time, d
         Swal.showLoading();
         await directSupabasePatch('bookings', `id=eq.${apptId}`, {
           status: '已取消',
-          cancel_reason: '現場人員於總覽手動取消並釋出時段'
+          cancel_reason: '現場人員手動取消並釋出時段'
         });
-
-        await fetchDataAndRender();
+        b.status = '已取消';
         renderOverviewGridCanvas();
-
-        Swal.fire({
-          title: '時段已順利釋出！',
-          icon: 'success',
-          timer: 1000,
-          showConfirmButton: false
-        });
+        renderCustomer();
+        renderCalendar();
+        Swal.fire({ title: '時段已順利釋出！', icon: 'success', timer: 1000, showConfirmButton: false });
       }
     }
   });
+}
+
+// 🌟 儲存並即時三方同步（Supabase + 名單分頁 + 日曆分頁 + 總覽畫布）
+async function saveOverviewApptEdit(apptId, formVal) {
+  Swal.showLoading();
+  const updatedTimeIso = `${formVal.date}T${formVal.time}:00+08:00`;
+  const payload = {
+    customer_name: formVal.name,
+    customer_phone: formVal.phone,
+    staff_id: formVal.staffId,
+    staff_name: formVal.staffName,
+    service_names: formVal.service,
+    price: formVal.price,
+    final_price: formVal.price,
+    appointment_time: updatedTimeIso,
+    notes: formVal.notes
+  };
+
+  try {
+    await directSupabasePatch('bookings', `id=eq.${apptId}`, payload);
+
+    // 同步更新記憶體資料
+    const target = (backendData.appointments || []).find(item => String(item.id) === String(apptId));
+    if (target) {
+      target.name = formVal.name;
+      target.phone = formVal.phone;
+      target.staffId = formVal.staffId;
+      target.staffName = formVal.staffName;
+      target.service = formVal.service;
+      target.price = formVal.price;
+      target.finalPrice = formVal.price;
+      target.date = formVal.date.replace(/-/g, '/');
+      target.time = formVal.time;
+      target.notes = formVal.notes;
+    }
+
+    // 三方 UI 即時刷新
+    renderOverviewGridCanvas(); // 1. 總覽畫布
+    renderCustomer();           // 2. 名單分頁
+    renderCalendar();           // 3. 日曆分頁
+    if (selectedCalendarDate) showApptsInCalendar(selectedCalendarDate);
+
+    Swal.fire({
+      title: '已同步更新！',
+      text: '總覽、名單與日曆分頁已即時更新完成。',
+      icon: 'success',
+      timer: 1000,
+      showConfirmButton: false
+    });
+  } catch (err) {
+    Swal.fire('更新失敗', err.message, 'error');
+  }
 }
 
     function onQuickInsertPetChange(selectEl) {
@@ -14818,6 +15038,69 @@ function printRevenueReport() {
   printWin.focus();
   setTimeout(() => printWin.print(), 400);
 }
+
+    // ========================================================
+    // 🌟 8 款門市自訂時間表莫蘭迪與質感色系（優雅真實對應色）
+    // ========================================================
+    const SLOT_THEME_PRESETS = [
+      { id: 'morandi_pink', name: '莫蘭迪深粉', dot: '#C97B8B' }, // 優雅乾燥玫瑰暮粉
+      { id: 'sunset_orange', name: '落日橘', dot: '#D48C6A' },    // 溫暖夕陽陶土橘
+      { id: 'warm_yellow', name: '鵝毛黃', dot: '#D9B873' },     // 柔和燕麥奶油黃
+      { id: 'fresh_blue', name: '清新藍', dot: '#7EA2BF' },      // 韓系霧霾灰藍
+      { id: 'dark_green', name: '黛綠', dot: '#638573' },        // 莫蘭迪深鼠尾草綠
+      { id: 'morandi_purple', name: '莫蘭迪紫', dot: '#9E88B5' }, // 柔薰衣草霧灰紫
+      { id: 'minimal_white', name: '簡約白灰', dot: '#C2BAB2' },  // 經典大地暖灰
+      { id: 'stylish_black', name: '個性黑白灰', dot: '#2B2724' } // 啞光深炭黑
+    ];
+
+    let selectedSlotThemeId = 'morandi_pink';
+
+    function renderAdminSlotThemeSelector() {
+      const container = document.getElementById('admin-slot-theme-selector');
+      const label = document.getElementById('selected-theme-name-label');
+      if (!container) return;
+
+      selectedSlotThemeId = backendData.settings?.slot_theme_id || localStorage.getItem(`zy_slot_theme_${CURRENT_STORE_ID}`) || 'morandi_pink';
+
+      container.innerHTML = SLOT_THEME_PRESETS.map(th => {
+        const isAct = (th.id === selectedSlotThemeId);
+        return `
+          <button type="button" onclick="selectSlotThemePreset('${th.id}')" 
+                  class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition active:scale-95 cursor-pointer ${
+                    isAct 
+                      ? 'border-[#8C7355] bg-brand-50 shadow-xs ring-1 ring-[#8C7355] font-bold text-brand-900' 
+                      : 'border-brand-200 bg-white text-brand-700 hover:bg-brand-50/60'
+                  }">
+            <span class="w-3.5 h-3.5 rounded-full border border-black/10 shadow-2xs shrink-0" style="background-color: ${th.dot};"></span>
+            <span class="text-[11px] font-sans">${th.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const curObj = SLOT_THEME_PRESETS.find(t => t.id === selectedSlotThemeId) || SLOT_THEME_PRESETS[0];
+      if (label && curObj) label.innerText = curObj.name;
+    }
+
+    // 🌟 單一唯一函式：點擊切換顏色即時更新 UI ＋ 寫入資料庫 store_settings
+    async function selectSlotThemePreset(themeId) {
+      selectedSlotThemeId = themeId;
+      if (!backendData.settings) backendData.settings = {};
+      backendData.settings.slot_theme_id = themeId;
+      localStorage.setItem(`zy_slot_theme_${CURRENT_STORE_ID}`, themeId);
+      
+      // 立即刷新選取外框與文字
+      renderAdminSlotThemeSelector();
+
+      // 即時同步至雲端 store_settings，前台 slots.html 隨即生效
+      try {
+        await directSupabasePatch('store_settings', `store_id=eq.${CURRENT_STORE_ID}`, {
+          slot_theme_id: themeId,
+          updated_at: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn('色系同步雲端失敗:', err);
+      }
+    }
   </script>
 </body>
 </html>
