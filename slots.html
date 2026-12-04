@@ -55,7 +55,6 @@
   <div class="story-card-916" id="story-capture-target">
     <!-- 頂部店名與大標題 -->
     <header class="text-center space-y-2">
-
       <div class="inline-block px-3 py-0.5 bg-white/80 rounded-full border border-black/5 shadow-2xs">
         <div class="text-[9.5px] font-black text-brand-700 tracking-[0.25em] uppercase font-mono" id="store-title">
           SALON & SPA
@@ -63,7 +62,7 @@
       </div>
       
       <h1 class="font-serif text-2xl font-black text-brand-900 tracking-wider" id="calendar-main-title">
-        11 月 預 約 時 間 表
+        預 約 時 間 表
       </h1>
 
       <!-- 專員代表色圖例對照表 -->
@@ -124,35 +123,35 @@
     let allSlots = [];
     let storeInfo = {};
     let activeView = 'calendar';
-    let calYear = 2026;
-    let calMonth = 11;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth() + 1;
 
-    // 🌟 8 大高質感主題配色
+    // 🌟 8 大高質感莫蘭迪與經典風格（完美對齊後台選色）
     const THEME_STYLES = [
-      { id: 'morandi_pink', name: '莫蘭迪深粉', cardBg: '#FCF8F8', headBg: '#F3E5E7', tagBg: '#FCE7EB', text: '#9B2C47', dot: '#D95B72' },
-      { id: 'sunset_orange', name: '落日橘', cardBg: '#FCF9F5', headBg: '#FAEDE2', tagBg: '#FFEAD9', text: '#9A3412', dot: '#EA580C' },
-      { id: 'warm_yellow', name: '黃', cardBg: '#FCFAF4', headBg: '#F9F1DC', tagBg: '#FEF3C7', text: '#92400E', dot: '#D97706' },
-      { id: 'fresh_blue', name: '清新藍', cardBg: '#F6F9FC', headBg: '#E4EDF5', tagBg: '#E0F2FE', text: '#0369A1', dot: '#0284C7' },
-      { id: 'dark_green', name: '黛綠', cardBg: '#F5F9F6', headBg: '#E0EDE4', tagBg: '#DCFCE7', text: '#15803D', dot: '#16A34A' },
-      { id: 'morandi_purple', name: '莫蘭迪紫', cardBg: '#FAF7FC', headBg: '#ECE2F5', tagBg: '#F3E8FF', text: '#6B21A8', dot: '#9333EA' },
-      { id: 'minimal_white', name: '簡約白灰', cardBg: '#FBFBFB', headBg: '#F0F0F0', tagBg: '#EFEFEF', text: '#333333', dot: '#71717A' },
-      { id: 'stylish_black', name: '個性黑白灰', cardBg: '#F7F7F7', headBg: '#E5E5E5', tagBg: '#27272A', text: '#FFFFFF', dot: '#18181B' }
+      { id: 'morandi_pink', name: '莫蘭迪深粉', cardBg: '#FAF5F5', headBg: '#F3E5E7', tagBg: '#FCE7EB', text: '#9B2C47', border: '#E2CED2' },
+      { id: 'sunset_orange', name: '落日橘', cardBg: '#FAF6F2', headBg: '#FAEDE2', tagBg: '#FFEAD9', text: '#9A3412', border: '#E8D5C8' },
+      { id: 'warm_yellow', name: '鵝毛黃', cardBg: '#FAF8F2', headBg: '#F7EED4', tagBg: '#FEF3C7', text: '#855E15', border: '#E5DAC0' },
+      { id: 'fresh_blue', name: '清新藍', cardBg: '#F4F7FA', headBg: '#DFEAF2', tagBg: '#E0F2FE', text: '#2C5575', border: '#C5D6E2' },
+      { id: 'dark_green', name: '黛綠', cardBg: '#F4F8F5', headBg: '#DFEDE4', tagBg: '#DCFCE7', text: '#285C3D', border: '#C5D8CC' },
+      { id: 'morandi_purple', name: '莫蘭迪紫', cardBg: '#F8F5FA', headBg: '#EAE2F2', tagBg: '#F3E8FF', text: '#5D4175', border: '#D5C8DE' },
+      { id: 'minimal_white', name: '簡約白灰', cardBg: '#F8F8F7', headBg: '#EDEAE6', tagBg: '#EFEFEF', text: '#423D38', border: '#D8D4CE' },
+      { id: 'stylish_black', name: '個性黑白灰', cardBg: '#F4F4F4', headBg: '#E2E2E2', tagBg: '#27272A', text: '#18181B', border: '#CECECE' }
     ];
 
     let currentTheme = THEME_STYLES[0];
 
-    // 專員 10 色高對比循環色盤
+    // 專員莫蘭迪 10 色循環色盤（順序：紅、藍、黃、紫、綠）
     const STAFF_COLORS = [
-      { bg: '#FFE4E6', text: '#9F1239', dot: '#E11D48', border: '#FDA4AF' },
-      { bg: '#FEF3C7', text: '#92400E', dot: '#D97706', border: '#FCD34D' },
-      { bg: '#F3E8FF', text: '#6B21A8', dot: '#9333EA', border: '#D8B4FE' },
-      { bg: '#E0F2FE', text: '#0369A1', dot: '#0284C7', border: '#7DD3FC' },
-      { bg: '#DCFCE7', text: '#15803D', dot: '#16A34A', border: '#86EFAC' },
-      { bg: '#EDE4E6', text: '#643843', dot: '#88505E', border: '#CDB5BC' },
-      { bg: '#ECE5D8', text: '#5D4F37', dot: '#85724F', border: '#C8BEAA' },
-      { bg: '#E8E3ED', text: '#4D3B5C', dot: '#73588A', border: '#C2B8CC' },
-      { bg: '#DDE5EB', text: '#344C5C', dot: '#526F82', border: '#AFC0CC' },
-      { bg: '#DFE7E2', text: '#344E3D', dot: '#50755C', border: '#AFC2B5' }
+      { bg: '#F7E1E1', text: '#8C3B3B', dot: '#D97B7B', border: '#E8C2C2' },
+      { bg: '#DFEAF2', text: '#385873', dot: '#7B9EB8', border: '#C2D5E3' },
+      { bg: '#F7EED4', text: '#7A5E22', dot: '#D4B26A', border: '#E8DAA9' },
+      { bg: '#EAE2F2', text: '#5A4170', dot: '#9E82B5', border: '#D3C7E0' },
+      { bg: '#DFEDE4', text: '#386348', dot: '#7BA38A', border: '#C1DBCA' },
+      { bg: '#EAE2E2', text: '#694E4E', dot: '#A68888', border: '#D4C8C8' },
+      { bg: '#E0E6EB', text: '#4B5B69', dot: '#8799A8', border: '#C6D0D9' },
+      { bg: '#EAE6DC', text: '#615946', dot: '#A39A82', border: '#D4CFC2' },
+      { bg: '#E5E1EA', text: '#544D5E', dot: '#91889E', border: '#CCC7D4' },
+      { bg: '#E0E7E3', text: '#4A5E52', dot: '#859C8E', border: '#C5D1CA' }
     ];
 
     async function initSlots() {
@@ -170,12 +169,14 @@
         const rawSlots = storeInfo.published_slots || storeInfo.settings?.published_slots || [];
         allSlots = Array.isArray(rawSlots) ? rawSlots : [];
 
+        // 讀取後台選定主題
         const savedThemeId = storeInfo.slot_theme_id || storeInfo.settings?.slot_theme_id || 'morandi_pink';
         currentTheme = THEME_STYLES.find(th => th.id === savedThemeId) || THEME_STYLES[0];
         
-        // 自動套用該主題之背景色
+        // 套用全域卡片背景
         document.getElementById('story-capture-target').style.setProperty('--theme-card-bg', currentTheme.cardBg);
 
+        // 如果有空檔資料，自動定位到該空檔月份
         if (allSlots.length > 0 && allSlots[0].date) {
           const parts = allSlots[0].date.replace(/\//g, '-').split('-');
           if (parts.length >= 2) {
@@ -184,29 +185,14 @@
           }
         }
 
-        renderThemeColorPalette();
+        // 🌟 核心修復：確實執行圖例與主畫面渲染！
+        renderStaffLegend();
+        renderMainView();
       } catch (err) {
+        console.error("載入失敗:", err);
+        renderStaffLegend();
         renderMainView();
       }
-    }
-
-    // 渲染 8 色切換圓點
-    function renderThemeColorPalette() {
-      const bar = document.getElementById('theme-color-palette-bar');
-      if (!bar) return;
-      bar.innerHTML = THEME_STYLES.map((th, idx) => `
-        <button type="button" onclick="selectThemeByIndex(${idx})" title="${th.name}" 
-                style="background-color: ${th.dot};" 
-                class="w-4 h-4 rounded-full border border-white/80 shadow-2xs hover:scale-125 transition transform ${currentTheme.id === th.id ? 'ring-2 ring-black/30 scale-110' : 'opacity-80'}">
-        </button>
-      `).join('');
-    }
-
-    function selectThemeByIndex(idx) {
-      currentTheme = THEME_STYLES[idx] || THEME_STYLES[0];
-      document.getElementById('story-capture-target').style.setProperty('--theme-card-bg', currentTheme.cardBg);
-      renderThemeColorPalette();
-      renderMainView();
     }
 
     function getStaffColorMapping() {
@@ -260,7 +246,7 @@
 
       box.innerHTML = uniqueItems.map(item => `
         <div class="flex items-center gap-1.5 bg-white px-2.5 py-0.5 rounded-full border border-black/5 shadow-2xs">
-          <span class="w-2 h-2 rounded-full" style="background-color: ${item.dot};"></span>
+          <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${item.dot};"></span>
           <span class="font-bold text-brand-900 text-[10.5px]">${item.label}</span>
         </div>
       `).join('');
@@ -298,7 +284,7 @@
       }
     }
 
-    // 🌟 圖 5 風格排版：星期橫向吃滿、細扁高密度長條（高 15px）、整齊不爆版
+    // 🌟 圖 5 風格排版：細扁高密度長條（高 15px）、整齊不爆版
     function renderCalendarLikePic5(container) {
       const daysInMonth = new Date(calYear, calMonth, 0).getDate();
       const firstDayWeek = new Date(calYear, calMonth - 1, 1).getDay();
@@ -324,7 +310,6 @@
           return stdSlash === daySlash;
         }).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
-        // 🌟 額滿判定：支援整日標記或 note 包含滿
         const isFull = daySlots.some(s => s.isFullDay || s.isFull || (s.note && s.note.includes('滿')));
 
         cellsHtml += `
@@ -334,7 +319,6 @@
               ${isFull ? `<span class="bg-[#FEF3C7] text-[#92400E] text-[7px] font-black px-1 rounded-sm leading-tight">滿</span>` : ''}
             </div>
 
-            <!-- 時段條：比照圖 5 細扁寬版條狀呈現 -->
             <div class="flex flex-col gap-[2px] w-full">
               ${isFull ? `
                 <div class="w-full text-center py-1 text-[7.5px] font-bold text-amber-800/80 bg-amber-50 rounded-sm">
@@ -365,7 +349,8 @@
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-[#E8DFD5] shadow-xs overflow-hidden font-sans">
-          <div class="grid grid-cols-7 text-center py-1 border-b border-[#E8DFD5] bg-[${currentTheme.headBg}] text-[10px] font-bold text-brand-900">
+          <!-- 🌟 使用 style 精確套用背景色，解決 CDN 動態顏色失效問題 -->
+          <div style="background-color: ${currentTheme.headBg};" class="grid grid-cols-7 text-center py-1.5 border-b border-[#E8DFD5] text-[10px] font-bold text-brand-900">
             <span class="text-[#E02424]">週日</span>
             <span>週一</span><span>週二</span><span>週三</span><span>週四</span><span>週五</span>
             <span class="text-[#E02424]">週六</span>
@@ -377,7 +362,7 @@
       `;
     }
 
-    // 🌟 修復清單模式顯示「粉」之重大 Bug
+    // 🌟 清單模式
     function renderListView(container) {
       const grouped = {};
       const staffMap = getStaffColorMapping();
@@ -409,8 +394,6 @@
                 const staffColor = staffMap[nameKey] || staffMap[idKey] || STAFF_COLORS[0];
                 const note = (s.note || '').trim();
                 const url = `index.html?store_id=${CURRENT_STORE_ID}&date=${encodeURIComponent(d)}&time=${encodeURIComponent(s.time)}` + (s.staffId ? `&staff=${encodeURIComponent(s.staffId)}` : '');
-
-                // 🌟 修正重點：絕不印出「粉」，若無備註直接顯示專員名字或常態
                 const displayText = note ? `★ ${note}` : (staffColor.label || '常態可約');
 
                 return `
@@ -429,41 +412,34 @@
     // 🌟 一鍵生成 9:16 IG 限動圖片並下載或長按儲存
     async function captureStoryImage() {
       const target = document.getElementById('story-capture-target');
-      const paletteBar = document.getElementById('theme-color-palette-bar');
       const footerBtn = document.getElementById('page-footer-actions');
 
-      // 截圖前暫時隱藏色盤工具列與按鈕
-      if (paletteBar) paletteBar.style.display = 'none';
       if (footerBtn) footerBtn.style.display = 'none';
 
       try {
         const canvas = await html2canvas(target, {
-          scale: 2, // 2倍高畫質
+          scale: 2,
           useCORS: true,
           backgroundColor: currentTheme.cardBg
         });
 
-        // 恢復工具列
-        if (paletteBar) paletteBar.style.display = 'flex';
         if (footerBtn) footerBtn.style.display = 'block';
 
         const imgData = canvas.toDataURL("image/png");
 
-        // 跳出長按存圖或下載彈窗
         const modal = document.createElement('div');
         modal.className = "fixed inset-0 z-50 bg-black/80 flex flex-col items-center justify-center p-4";
         modal.innerHTML = `
           <div class="bg-white p-3 rounded-2xl max-w-xs w-full text-center space-y-2">
             <div class="text-xs font-bold text-gray-700">📸 請長按下方圖片儲存或轉發限動</div>
             <img src="${imgData}" class="w-full rounded-xl shadow-md max-h-[70vh] object-contain mx-auto">
-            <button type="button" onclick="this.closest('.fixed').remove()" class="w-full py-2 bg-brand-500 text-white font-bold rounded-xl text-xs">
+            <button type="button" onclick="this.closest('.fixed').remove()" class="w-full py-2 bg-[#8C7355] text-white font-bold rounded-xl text-xs">
               關閉返回
             </button>
           </div>
         `;
         document.body.appendChild(modal);
       } catch(e) {
-        if (paletteBar) paletteBar.style.display = 'flex';
         if (footerBtn) footerBtn.style.display = 'block';
         alert('截圖生成中，請稍後重試');
       }
