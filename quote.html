@@ -1,168 +1,576 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
+<meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
-<title>Sibyl 價目表（客人版）</title>
-<!-- 單一 HTML：不載入任何外部字體或檔案，下載後離線也能開啟與切換 -->
+<title>Sibyl 數位管家｜美業沙龍・寵物美容住宿 預約系統官方報價</title>
+<meta name="description" content="24 小時線上預約、定型化契約簽名存證、儲值金與包卡核銷、LINE 自動提醒。月繳 680／年繳 6,600，亦提供美業與寵美一次買斷版，支援信用卡 3 期與 ATM 轉帳。" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
-  button,[role="button"],select,summary{ min-height:2.25rem; }
-  body{ padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)); }
   :root{
-    /* 米棕色系：米白底、淺棕卡片與邊線、深棕文字與主色，溫暖簡潔適合截圖 */
-    --bg:#f7f0e6; --surface:#fffaf2; --surface2:#f3e7d3; --ink:#3d2b1f; --muted:#7a5f4d; --faint:#a68a76;
-    --accent:#9c6b4a; --accent-dark:#6f452a; --accent-soft:#eeddc9; --line:#e3d0b8; --gold:#b98d64;
-    --green:#5f7d5a; --green-bg:#eef3ea; --warm:#fff8f1;
-    --shadow:0 8px 24px rgba(111,69,42,.10);
-    color-scheme:light dark;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#211812; --surface:#2e2119; --surface2:#3a2a1e; --ink:#f7ead9; --muted:#d6bda6; --faint:#a68b7d;
-      --accent:#d9a882; --accent-dark:#eec9a3; --accent-soft:#4a3327; --line:#524032; --gold:#d9a882;
-      --green:#a8c49e; --green-bg:#2e3a2a; --warm:#2a201c;
-      --shadow:0 10px 30px rgba(0,0,0,.35);
-    }
+    --bg:#F7F1E8; --surface:#FFFCF7; --surface2:#F2E6D4; --ink:#2E2118; --muted:#745A48; --faint:#A68A76;
+    --accent:#8C6242; --accent-dark:#5E3C23; --accent-soft:#EDE0CE; --line:#E2D0B9;
+    --gold:#C59B5F; --gold-light:#F3E2C3; --gold-dark:#8E652B;
+    --noir:#231912; --noir-soft:#34261C;
+    --green:#4E7350; --green-bg:#EAF2EA; --warm:#FFF8F0; --line-green:#06C755; --line-green-dark:#05b34c;
+    --shadow:0 10px 30px -8px rgba(78, 50, 30, .12);
+    --shadow-lux:0 20px 48px -12px rgba(56, 35, 20, .22);
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Noto Sans TC",system-ui,-apple-system,sans-serif;
+    line-height:1.75;-webkit-font-smoothing:antialiased;
+    padding-bottom:max(env(safe-area-inset-bottom,0px), 84px);
+    overflow-x:hidden;
+  }
+  @media(min-width:768px){ body{ padding-bottom:32px; } }
   a{color:var(--accent)}
-  .wrap{max-width:920px;margin:0 auto;padding:28px 18px 56px}
-  /* header */
-  .brand{text-align:center;padding:18px 10px 6px}
-  .brand-name{font-family:"Songti TC","PMingLiU","Noto Serif TC",Georgia,serif;font-size:clamp(28px,5vw,38px);letter-spacing:.14em;font-weight:600;color:var(--accent-dark)}
-  .brand-sub{font-size:13px;letter-spacing:.28em;color:var(--muted);margin-top:2px}
-  .divider{display:flex;align-items:center;gap:12px;justify-content:center;margin:16px auto 0;max-width:320px}
-  .divider::before,.divider::after{content:"";height:1px;flex:1;background:var(--line)}
-  .divider span{width:7px;height:7px;border-radius:50%;background:var(--gold);display:block}
-  h1{font-family:"Songti TC","PMingLiU","Noto Serif TC",Georgia,serif;text-align:center;font-size:clamp(30px,6vw,42px);line-height:1.25;margin:18px 0 8px;font-weight:700}
-  .lead{text-align:center;color:var(--muted);font-size:16px;max-width:560px;margin:0 auto}
-  .lead strong{color:var(--ink)}
-  /* toggle */
-  .toggle-wrap{display:flex;justify-content:center;margin:26px 0 18px}
-  .toggle{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px;box-shadow:var(--shadow)}
-  .toggle button{border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;font-size:15px;padding:10px 26px;border-radius:999px;cursor:pointer;min-height:48px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-  .toggle button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
-  @media (prefers-color-scheme: dark){ .toggle button[aria-pressed="true"]{color:#241a15} }
-  .pet-note{text-align:center;font-size:14px;color:var(--muted);margin:0 auto 18px;max-width:600px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .wrap{max-width:980px;margin:0 auto;padding:20px 18px 68px}
+  section[id], div[id]{scroll-margin-top:88px}
+
+  /* 閱讀進度條 */
+  .scroll-progress{
+    position:fixed;top:0;left:0;height:3px;width:0%;z-index:60;
+    background:linear-gradient(90deg, var(--gold), var(--accent-dark), var(--gold));
+    transition:width .08s linear;
+  }
+
+  /* 頂部毛玻璃導覽列 */
+  .top-nav{
+    position:sticky;top:0;z-index:45;
+    background:rgba(255, 252, 247, 0.88);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+    box-shadow:0 4px 20px rgba(61,43,31,.05);
+  }
+  .top-nav-inner{
+    max-width:980px;margin:0 auto;padding:10px 16px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .nav-logo{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:"Playfair Display","Noto Serif TC",serif;
+    font-weight:700;font-size:17px;letter-spacing:.12em;color:var(--accent-dark);
+    text-decoration:none;white-space:nowrap;
+  }
+  .nav-logo-badge{
+    width:28px;height:28px;border-radius:9px;
+    background:linear-gradient(135deg, var(--gold), var(--accent-dark));
+    color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;
+    box-shadow:0 4px 10px rgba(140,98,66,.28);
+  }
+  .nav-links{
+    display:flex;align-items:center;gap:6px;overflow-x:auto;
+    scrollbar-width:none;-ms-overflow-style:none;
+  }
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-chip{
+    padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;
+    text-decoration:none;color:var(--muted);border:1px solid transparent;
+    white-space:nowrap;transition:all .22s cubic-bezier(.16,1,.3,1);
+  }
+  .nav-chip:hover{color:var(--accent-dark);background:var(--surface2)}
+  .nav-chip.active{
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color:#fff !important;box-shadow:0 4px 12px rgba(94,60,35,.22);
+  }
+
+  /* 滾動進場動態 */
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .65s cubic-bezier(.16,1,.3,1),transform .65s cubic-bezier(.16,1,.3,1)}
+  .reveal.visible{opacity:1;transform:translateY(0)}
+  @media (prefers-reduced-motion: reduce){ .reveal{opacity:1;transform:none;transition:none} }
+
+  /* 尊榮 Hero 區 */
+  .hero-banner{
+    position:relative;overflow:hidden;
+    background:radial-gradient(circle at top right, #FFF9F0 0%, #F4E7D5 55%, #EAD8C0 100%);
+    border:1.5px solid var(--gold);border-radius:28px;
+    padding:34px 22px 30px;text-align:center;box-shadow:var(--shadow-lux);
+  }
+  @media(min-width:720px){ .hero-banner{ padding:44px 40px 38px; } }
+  .hero-banner::before{
+    content:"";position:absolute;top:-60px;right:-60px;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle, rgba(197,155,95,.28), transparent 70%);pointer-events:none;
+  }
+  .brand-name{
+    font-family:"Playfair Display","Noto Serif TC",serif;
+    font-size:clamp(28px,5vw,40px);letter-spacing:.16em;font-weight:700;color:var(--accent-dark);
+  }
+  .brand-sub{font-size:13px;letter-spacing:.3em;color:var(--muted);margin-top:2px;font-weight:700}
+  .divider{display:flex;align-items:center;gap:12px;justify-content:center;margin:16px auto 0;max-width:340px}
+  .divider::before,.divider::after{content:"";height:1px;flex:1;background:linear-gradient(90deg, transparent, var(--gold), transparent)}
+  .divider span{width:8px;height:8px;transform:rotate(45deg);background:var(--gold);display:block}
+  h1{
+    font-family:"Noto Serif TC",Georgia,serif;text-align:center;
+    font-size:clamp(25px,5.2vw,38px);line-height:1.35;margin:18px 0 10px;font-weight:900;color:var(--ink);
+  }
+  .lead{text-align:center;color:var(--muted);font-size:15.5px;max-width:600px;margin:0 auto}
+  .hero-philosophy{
+    max-width:700px;margin:18px auto 0;background:rgba(255,252,247,.92);
+    border:1px solid var(--gold);border-radius:18px;padding:18px 22px;
+    text-align:left;font-size:14px;color:var(--ink);box-shadow:0 6px 20px rgba(111,69,42,.08);
+    line-height:1.85;
+  }
+  .hero-philosophy .em-title{
+    display:block;font-family:"Noto Serif TC",serif;font-size:16px;font-weight:900;
+    color:var(--accent-dark);margin-bottom:6px;text-align:center;
+  }
+  .hero-philosophy b{color:var(--accent-dark)}
+
+  /* 雙模式切換器 (滑動膠囊) */
+  .toggle-wrap{display:flex;justify-content:center;margin:28px 0 14px}
+  .toggle{
+    position:relative;display:inline-flex;background:var(--surface);
+    border:1.5px solid var(--gold);border-radius:999px;padding:4px;gap:4px;box-shadow:var(--shadow);
+  }
+  .toggle-pill{
+    position:absolute;top:4px;left:4px;width:calc(50% - 6px);height:calc(100% - 8px);
+    border-radius:999px;background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    transition:transform .32s cubic-bezier(.34,1.56,.64,1);z-index:0;
+    box-shadow:0 4px 14px rgba(94,60,35,.3);
+  }
+  .toggle[data-active="pet"] .toggle-pill{ transform:translateX(calc(100% + 4px)); }
+  .toggle button{
+    position:relative;z-index:1;border:0;background:transparent;color:var(--muted);
+    font:inherit;font-weight:800;font-size:15px;padding:10px 28px;border-radius:999px;
+    cursor:pointer;min-height:46px;transition:color .25s ease;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .toggle button[aria-pressed="true"]{color:#fff}
+  .pet-note{
+    text-align:center;font-size:14px;color:var(--ink);margin:0 auto 20px;max-width:640px;
+    background:linear-gradient(135deg, #FFFDF9, #F5E9D6);border:1.5px solid var(--gold);
+    border-radius:14px;padding:12px 16px;box-shadow:var(--shadow);animation:popIn .35s cubic-bezier(.16,1,.3,1);
+  }
   .pet-note[hidden]{display:none !important}
   .pet-note b{color:var(--accent-dark)}
-  /* pricing cards */
-  .plans{display:grid;grid-template-columns:1fr;gap:16px}
-  @media(min-width:760px){ .plans{grid-template-columns:1fr 1fr 1fr} }
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 20px 20px;box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative}
-  .card.featured{border:2px solid var(--accent);padding:21px 19px 19px}
-  .badge{position:absolute;top:-13px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:.06em;padding:4px 14px;border-radius:999px;white-space:nowrap}
-  @media (prefers-color-scheme: dark){ .badge{color:#241a15} }
-  .plan-label{font-size:13px;letter-spacing:.18em;color:var(--accent);font-weight:700}
-  .plan-name{font-family:"Songti TC","PMingLiU","Noto Serif TC",Georgia,serif;font-size:22px;font-weight:700;margin:4px 0 2px}
+  @keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+
+  /* 方案卡片 (支援滑鼠光暈互動) */
+  .plans{display:grid;grid-template-columns:1fr;gap:18px}
+  @media(min-width:780px){ .plans{grid-template-columns:1fr 1fr 1fr} }
+  .card{
+    --mx:50%;--my:50%;
+    background:var(--surface);border:1px solid var(--line);border-radius:22px;
+    padding:24px 20px 20px;box-shadow:var(--shadow);display:flex;flex-direction:column;position:relative;
+    transition:transform .28s cubic-bezier(.16,1,.3,1),box-shadow .28s ease,border-color .28s ease;
+    overflow:hidden;
+  }
+  .card::after{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;
+    background:radial-gradient(280px circle at var(--mx) var(--my), rgba(197,155,95,.18), transparent 70%);
+  }
+  @media(hover:hover){
+    .card:hover{transform:translateY(-5px);box-shadow:var(--shadow-lux);border-color:var(--gold)}
+    .card:hover::after{opacity:1}
+  }
+  .card.featured{
+    background:linear-gradient(180deg, #FFFDF8 0%, #F7EBDA 100%);
+    border:2px solid var(--gold);padding:23px 19px 19px;
+  }
+  .badge{
+    position:absolute;top:12px;right:12px;
+    background:linear-gradient(135deg, var(--gold-dark), var(--noir));
+    color:#F9E8C9;font-size:11.5px;font-weight:800;letter-spacing:.06em;
+    padding:4px 12px;border-radius:999px;box-shadow:0 4px 10px rgba(0,0,0,.15);
+  }
+  .plan-label{font-size:12.5px;letter-spacing:.18em;color:var(--gold-dark);font-weight:800}
+  .plan-name{font-family:"Noto Serif TC",Georgia,serif;font-size:22px;font-weight:900;margin:4px 0 2px}
   .price{margin:10px 0 2px;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
   .price .nt{font-size:15px;color:var(--muted);font-weight:700}
-  .price .amt{font-size:36px;font-weight:900;letter-spacing:-.02em;line-height:1}
+  .price .amt{font-size:36px;font-weight:900;letter-spacing:-.02em;line-height:1;color:var(--accent-dark)}
   .price .per{font-size:14px;color:var(--muted)}
-  .price-alt{font-size:14px;color:var(--muted);margin:0}
+  .price-alt{font-size:13.5px;color:var(--muted);margin:2px 0 0}
   .price-alt b{color:var(--accent-dark);font-size:15px}
-  .saving{margin-top:12px;background:var(--surface2);border:1px dashed var(--gold);border-radius:12px;padding:9px 12px;font-size:13.5px;color:var(--muted);line-height:1.55}
+  .saving{margin-top:12px;background:var(--surface2);border:1px dashed var(--gold);border-radius:12px;padding:9px 12px;font-size:13px;color:var(--muted);line-height:1.55}
   .saving b{color:var(--ink)}
   .saving .big{color:var(--accent-dark);font-weight:900}
-  .card ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;font-size:14.5px}
+  .card ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px;font-size:14px;flex:1}
   .card ul li{padding-left:22px;position:relative}
-  .card ul li::before{content:"✓";position:absolute;left:0;top:0;color:var(--accent);font-weight:900}
+  .card ul li::before{
+    content:"\f00c";font-family:"Font Awesome 6 Free";font-weight:900;font-size:11px;
+    position:absolute;left:0;top:3px;color:var(--gold-dark);
+  }
   .card ul li.dim{color:var(--muted)}
-  .card ul li.dim::before{content:"·";color:var(--faint)}
-  .basic-note{font-size:13px;color:var(--muted);margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  /* sections */
-  section{margin-top:38px}
-  .sec-head{text-align:center;margin-bottom:16px}
-  .sec-head h2{font-family:"Songti TC","PMingLiU","Noto Serif TC",Georgia,serif;font-size:clamp(22px,4.5vw,28px);margin:0 0 6px;font-weight:700}
-  .sec-head p{margin:0;color:var(--muted);font-size:15px;max-width:620px;margin-inline:auto}
+  .card ul li.dim::before{content:"\f111";font-size:6px;top:7px;color:var(--faint)}
+  .basic-note{font-size:12.5px;color:var(--muted);margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .card-cta{margin-top:14px;display:grid;gap:8px}
+  .pay-btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;
+    border-radius:12px;border:0;cursor:pointer;font:inherit;
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color:#fff !important;text-decoration:none;font-weight:800;font-size:14px;text-align:center;
+    box-shadow:0 6px 16px rgba(94,60,35,.22);transition:transform .15s,box-shadow .2s;
+  }
+  .pay-btn:hover{box-shadow:0 8px 22px rgba(94,60,35,.32)}
+  .pay-btn:active{transform:scale(.97)}
+  .pay-btn.sub-btn{background:var(--surface2);color:var(--accent-dark) !important;border:1px solid var(--line);box-shadow:none}
+
+  /* 通用區塊 */
+  section{margin-top:46px}
+  .sec-head{text-align:center;margin-bottom:18px}
+  .sec-head h2{
+    font-family:"Noto Serif TC",Georgia,serif;font-size:clamp(22px,4.5vw,28px);
+    margin:0 0 6px;font-weight:900;display:inline-flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;
+  }
+  .sec-head h2 i{color:var(--gold-dark);font-size:22px}
+  .sec-head p{margin:0;color:var(--muted);font-size:15px;max-width:640px;margin-inline:auto}
   .two-col{display:grid;grid-template-columns:1fr;gap:16px}
   @media(min-width:680px){ .two-col{grid-template-columns:1fr 1fr} }
-  .box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}
-  .box h3{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px}
-  .box ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:15px}
+  .box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow)}
+  .box h3{margin:0 0 12px;font-size:17px;display:flex;align-items:center;gap:8px;color:var(--accent-dark)}
+  .box ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:14.5px}
   .box ul li{padding-left:24px;position:relative}
-  .box.inc ul li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:900}
-  .box.exc ul li::before{content:"—";position:absolute;left:0;color:var(--faint);font-weight:700}
+  .box.inc ul li::before{
+    content:"\f00c";font-family:"Font Awesome 6 Free";font-weight:900;font-size:12px;
+    position:absolute;left:0;top:3px;color:var(--green);
+  }
+  .box.exc ul li::before{
+    content:"\f068";font-family:"Font Awesome 6 Free";font-weight:900;font-size:11px;
+    position:absolute;left:0;top:4px;color:var(--faint);
+  }
   .box.exc ul li{color:var(--muted)}
   .box.exc ul li b{color:var(--ink);font-weight:700}
-  /* upgrade */
-  .upgrade{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 20px;box-shadow:var(--shadow)}
-  .upgrade-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:16px}
-  @media(min-width:560px){ .upgrade-grid{grid-template-columns:1fr 1fr} }
-  .up-item{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
-  .up-item .t{font-weight:700;font-size:15px}
-  .up-item .p{font-size:26px;font-weight:900;margin:4px 0 0}
-  .up-item .p small{font-size:14px;color:var(--muted);font-weight:500}
-  .reassure{display:grid;gap:8px;font-size:15px}
-  .reassure div{padding-left:24px;position:relative}
-  .reassure div::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:900}
-  .reassure b{color:var(--accent-dark)}
-  /* addon */
+  .box.plain ul li::before{
+    content:"\f0da";font-family:"Font Awesome 6 Free";font-weight:900;font-size:12px;
+    position:absolute;left:4px;top:3px;color:var(--gold-dark);
+  }
+
+  /* 省錢試算器 */
+  .calc-box{background:var(--surface);border:1.5px solid var(--gold);border-radius:22px;padding:24px 20px;box-shadow:var(--shadow)}
+  .slider-group{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:18px}
+  @media(min-width:640px){ .slider-group{grid-template-columns:1fr 1fr} }
+  .slider-card{background:var(--warm);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .slider-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+  .slider-top label{font-size:13.5px;font-weight:700;color:var(--muted)}
+  .slider-top span{font-size:18px;font-weight:900;color:var(--accent-dark)}
+  input[type="range"]{width:100%;accent-color:var(--accent);cursor:pointer;height:6px;border-radius:999px}
+  .calc-results{display:grid;grid-template-columns:1fr;gap:12px}
+  @media(min-width:640px){ .calc-results{grid-template-columns:1fr 1fr 1fr} }
+  .res-card{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:15px;text-align:center;transition:transform .2s}
+  .res-card.win{background:linear-gradient(135deg, #EEF5EE, #E2EFE3);border:1.5px solid var(--green)}
+  .res-card .rt{font-size:12.5px;font-weight:700;color:var(--muted)}
+  .res-card .rv{font-size:22px;font-weight:900;color:var(--accent-dark);margin:4px 0 2px}
+  .res-card.win .rv{color:var(--green)}
+  .res-card .rs{font-size:12px;color:var(--muted);font-weight:700}
+
+  /* 豪華品牌買斷版特色 */
+  .highlight-panel{background:var(--surface);border:1.5px solid var(--gold);border-radius:22px;padding:24px 20px;box-shadow:var(--shadow)}
+  .spec-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+  @media(min-width:620px){ .spec-grid{grid-template-columns:1fr 1fr} }
+  .spec-item{background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:13px 15px;font-size:14px}
+  .spec-item b{color:var(--accent-dark);display:block;font-size:13px;margin-bottom:2px}
+  .notice-strip{margin-top:14px;background:var(--warm);border:1px dashed var(--gold);border-radius:12px;padding:12px 14px;font-size:13.5px;color:var(--muted)}
+  .notice-strip b{color:var(--ink)}
+
+  /* 互動式加購勾選 */
   .addon-list{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
-  .addon-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .addon-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;transition:background .15s}
   .addon-row:last-child{border-bottom:0}
   .addon-row:nth-child(even){background:var(--surface2)}
-  .addon-name{font-size:15px;font-weight:500}
+  .addon-row.checked{background:var(--accent-soft)}
+  .addon-left{display:flex;align-items:flex-start;gap:12px}
+  .addon-cb{
+    width:22px;height:22px;border-radius:6px;border:2px solid var(--accent);
+    display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;
+    background:var(--surface);color:transparent;font-size:11px;transition:all .15s;
+  }
+  .addon-row.checked .addon-cb{background:var(--accent);color:#fff}
+  .addon-name{font-size:15px;font-weight:600}
   .addon-name small{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:1px}
   .addon-price{font-weight:900;font-size:16px;white-space:nowrap;color:var(--accent-dark)}
   .addon-price small{font-size:12px;color:var(--muted);font-weight:500}
+  .addon-calc-bar{
+    margin-top:14px;background:var(--surface);border:1.5px solid var(--gold);border-radius:16px;
+    padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+    box-shadow:var(--shadow);
+  }
+  .addon-calc-info{font-size:14px}
+  .addon-calc-info b{color:var(--accent-dark);font-size:18px}
+  .addon-tip{font-size:12.5px;color:var(--green);font-weight:700;margin-top:4px;display:flex;align-items:center;gap:6px}
+  .copy-list-btn{
+    padding:10px 18px;border-radius:12px;border:0;
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));color:#fff;
+    font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;transition:opacity .2s,transform .15s;
+    display:inline-flex;align-items:center;gap:6px;
+  }
+  .copy-list-btn:active{transform:scale(.97)}
   .note{font-size:13.5px;color:var(--muted);text-align:center;margin-top:12px}
+
+  /* 真心話 */
+  .heart-box{background:var(--surface2);border:1.5px solid var(--gold);border-radius:22px;padding:26px 22px;box-shadow:var(--shadow)}
+  .heart-box h3{
+    font-family:"Noto Serif TC",Georgia,serif;margin:0 0 10px;font-size:20px;color:var(--accent-dark);
+    display:flex;align-items:center;gap:8px;
+  }
+  .heart-box p{margin:0 0 10px;font-size:14.5px;color:var(--ink)}
+  .heart-box p:last-child{margin:0;font-weight:700;color:var(--accent-dark)}
+
+  /* 尊榮開通建檔＋付款一體化結帳台 */
+  .checkout-box{
+    background:var(--surface);border:2px solid var(--gold);border-radius:26px;
+    padding:26px 20px;box-shadow:var(--shadow-lux);
+  }
+  @media(min-width:720px){ .checkout-box{ padding:32px 30px; } }
+  .pay-method-pills{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 20px}
+  .pay-pill{
+    font-size:12.5px;font-weight:700;padding:5px 13px;border-radius:999px;
+    background:var(--surface2);border:1px solid var(--line);color:var(--accent-dark);
+    display:inline-flex;align-items:center;gap:6px;
+  }
+
+  .step-title{
+    font-size:14px;font-weight:900;color:var(--accent-dark);
+    padding-bottom:8px;border-bottom:1px solid var(--line);margin:0 0 14px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .step-num{
+    width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;
+    font-size:12px;display:inline-flex;align-items:center;justify-content:center;font-weight:900;
+  }
+
+  .plan-selector{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:22px}
+  @media(min-width:640px){ .plan-selector{grid-template-columns:repeat(3,1fr)} }
+  .sel-btn{
+    text-align:left;background:var(--warm);border:1.5px solid var(--line);border-radius:16px;
+    padding:13px 14px;cursor:pointer;font:inherit;color:var(--ink);
+    transition:all .2s ease;position:relative;
+  }
+  .sel-btn:hover{border-color:var(--gold)}
+  .sel-btn:active{transform:scale(.98)}
+  .sel-btn[aria-checked="true"]{
+    border:2px solid var(--accent-dark);background:var(--accent-soft);
+    box-shadow:0 6px 16px rgba(94,60,35,.14);
+  }
+  .sel-btn .tag-type{
+    display:inline-block;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;margin-bottom:4px;
+  }
+  .tag-sub{background:#E3ECF5;color:#2E4B68}
+  .tag-life{background:#EFE1F5;color:#5B2C6F}
+  .sel-btn .st{font-weight:800;font-size:14.5px;display:block}
+  .sel-btn .sp{font-weight:900;font-size:17px;color:var(--accent-dark);display:block;margin-top:2px}
+  .sel-btn .sd{font-size:12px;color:var(--muted);display:block;margin-top:2px}
+
+  /* 店家資料填寫表單網格 */
+  .form-grid{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:18px}
+  @media(min-width:640px){ .form-grid{grid-template-columns:1fr 1fr} }
+  .form-full{grid-column:1 / -1}
+  .field label{display:block;font-size:13px;font-weight:800;color:var(--ink);margin-bottom:5px}
+  .field label .req{color:#C0392B;margin-left:2px}
+  .field input[type="text"],
+  .field input[type="tel"],
+  .field input[type="email"]{
+    width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);
+    background:#fff;color:var(--ink);font:inherit;font-size:14px;outline:none;
+    transition:border-color .2s,box-shadow .2s;
+  }
+  .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(156,107,74,.16)}
+  .field .hint{font-size:11.5px;color:var(--muted);margin-top:4px;display:block}
+  .slug-wrap{display:flex;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+  .slug-wrap:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(156,107,74,.16)}
+  .slug-prefix{padding:12px 10px 12px 14px;background:var(--surface2);color:var(--muted);font-family:monospace;font-size:12.5px;font-weight:700;border-right:1px solid var(--line);white-space:nowrap}
+  .slug-wrap input{border:0 !important;box-shadow:none !important;border-radius:0 !important;font-family:monospace}
+
+  .mode-radios{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:640px){ .mode-radios{grid-template-columns:1fr 1fr} }
+  .mode-radio-card{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;
+    border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:all .2s;
+  }
+  .mode-radio-card.active{border-color:var(--accent);background:var(--accent-soft)}
+  .mode-radio-card input{accent-color:var(--accent);width:17px;height:17px}
+
+  /* LINE 綁定列 */
+  .line-bind-card{
+    background:var(--surface2);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+    margin-bottom:18px;
+  }
+  .line-bind-btn{
+    padding:9px 16px;border-radius:12px;border:0;background:var(--accent);color:#fff;
+    font:inherit;font-size:13px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  }
+  .line-bind-badge{font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:999px;background:#fff;color:var(--muted);border:1px solid var(--line)}
+  .line-bind-badge.ok{background:var(--green);color:#fff;border-color:var(--green)}
+
+  .summary-bar{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    background:linear-gradient(135deg, var(--surface2), var(--accent-soft));
+    border:1.5px solid var(--gold);border-radius:16px;padding:16px 18px;margin-bottom:16px;
+  }
+  .summary-bar .lbl{font-size:13.5px;color:var(--muted);font-weight:700}
+  .summary-bar .val{font-size:16.5px;font-weight:900;color:var(--accent-dark)}
+  .summary-bar .route-hint{
+    width:100%;font-size:12px;color:var(--gold-dark);font-weight:700;
+    border-top:1px dashed var(--gold);padding-top:8px;margin-top:2px;
+    display:flex;align-items:center;gap:6px;
+  }
+
+  .primary-pay-cta{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;
+    padding:17px 20px;border-radius:16px;border:0;cursor:pointer;font:inherit;
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color:#fff !important;text-align:center;
+    box-shadow:0 10px 24px rgba(94,60,35,.28);transition:opacity .2s,transform .15s;
+  }
+  .primary-pay-cta:hover{opacity:.95}
+  .primary-pay-cta:active{transform:scale(.99)}
+  .primary-pay-cta:disabled{opacity:.55;cursor:not-allowed}
+  .primary-pay-cta .t1{font-size:18px;font-weight:900;letter-spacing:.04em}
+  .primary-pay-cta .t2{font-size:13.5px;font-weight:700;opacity:.92;margin-top:2px;display:inline-flex;align-items:center;gap:6px}
+  .security-note{text-align:center;font-size:12.5px;color:var(--muted);margin:14px 0 0;line-height:1.75}
+
+  /* 服務條款 & FAQ */
+  .terms-box{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:var(--shadow);font-size:13.5px;color:var(--muted);display:grid;gap:10px}
+  .terms-box h3{margin:0 0 4px;font-size:16px;color:var(--ink)}
+  .terms-box p{margin:0}
+  .terms-box b{color:var(--ink)}
+
+  .faq-list{display:grid;gap:10px}
+  details.faq{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 18px;box-shadow:var(--shadow)}
+  details.faq summary{cursor:pointer;list-style:none;padding:15px 0;font-weight:700;font-size:15px;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:12px}
+  details.faq summary::-webkit-details-marker{display:none}
+  details.faq summary::after{content:"+";font-size:20px;color:var(--accent);line-height:1;transition:transform .2s}
+  details.faq[open] summary::after{transform:rotate(45deg)}
+  details.faq .faq-a{padding:0 0 15px;font-size:14px;color:var(--muted);line-height:1.75}
+
   /* footer */
-  footer{margin-top:44px;text-align:center;padding-top:22px;border-top:1px solid var(--line)}
-  footer .f-brand{font-family:"Songti TC","PMingLiU","Noto Serif TC",Georgia,serif;letter-spacing:.12em;font-size:19px;color:var(--accent-dark);font-weight:600}
-  footer p{color:var(--muted);font-size:13.5px;margin:6px 0 0}
+  footer{margin-top:48px;text-align:center;padding-top:26px;border-top:1px solid var(--line)}
+  .line-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border-radius:999px;background:var(--line-green);color:#fff !important;text-decoration:none;font-weight:700;font-size:14.5px;box-shadow:0 6px 16px rgba(6,199,85,.22)}
+  .line-cta:hover{background:var(--line-green-dark)}
+  .footer-links{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:16px 0 12px;font-size:13.5px;font-weight:700}
+  .footer-links a{text-decoration:none;color:var(--muted)}
+  .footer-links a:hover{color:var(--accent-dark);text-decoration:underline}
+  footer .f-brand{font-family:"Playfair Display","Noto Serif TC",serif;letter-spacing:.12em;font-size:19px;color:var(--accent-dark);font-weight:700;margin-top:10px}
+  footer p{color:var(--muted);font-size:13px;margin:4px 0 0}
   .pill-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
-  .pill{font-size:13px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;color:var(--muted)}
+  .pill{font-size:12.5px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;color:var(--muted)}
+
+  /* mobile sticky CTA */
+  .mobile-sticky{
+    position:fixed;bottom:0;left:0;right:0;z-index:35;
+    background:rgba(255, 252, 247, 0.95);backdrop-filter:blur(10px);
+    border-top:1px solid var(--line);
+    padding:10px 14px max(10px, env(safe-area-inset-bottom, 10px));
+    display:flex;gap:8px;transition:transform .28s ease;
+  }
+  .mobile-sticky.hidden-bar{transform:translateY(110%)}
+  @media(min-width:768px){ .mobile-sticky{display:none} }
+  .m-btn-line{
+    flex:0 0 auto;padding:10px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--surface2);color:var(--ink) !important;text-decoration:none;
+    font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;
+  }
+  .m-btn-pay{
+    flex:1;padding:10px 16px;border-radius:12px;
+    background:linear-gradient(135deg, var(--accent), var(--accent-dark));
+    color:#fff !important;text-decoration:none;font-size:14px;font-weight:900;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  }
+
+  /* top fab & toast */
+  .top-fab{
+    position:fixed;right:16px;bottom:78px;z-index:34;
+    width:42px;height:42px;border-radius:999px;border:1px solid var(--gold);
+    background:var(--surface);color:var(--accent-dark);font-weight:900;font-size:15px;
+    box-shadow:var(--shadow);cursor:pointer;opacity:0;pointer-events:none;
+    transition:opacity .25s,transform .2s;display:flex;align-items:center;justify-content:center;
+  }
+  @media(min-width:768px){ .top-fab{bottom:24px;right:24px} }
+  .top-fab.show{opacity:1;pointer-events:auto}
+  .toast{
+    position:fixed;top:68px;left:50%;transform:translateX(-50%) translateY(-12px);
+    background:var(--noir);color:#F9E8C9;padding:10px 22px;border-radius:999px;
+    font-size:13.5px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.25);
+    opacity:0;pointer-events:none;transition:all .25s ease;z-index:65;white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header class="brand">
+<div id="scrollProgress" class="scroll-progress"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 頂部毛玻璃導覽列（點擊左上方直接前往官網 heysibyl.com） -->
+<nav class="top-nav" aria-label="頁面快速導覽">
+  <div class="top-nav-inner">
+    <a href="https://heysibyl.com" target="_blank" rel="noopener" class="nav-logo" title="前往 Sibyl 設計所官方網站">
+      <span class="nav-logo-badge"><i class="fa-solid fa-gem"></i></span>
+      <span>SIBYL 數位管家</span>
+    </a>
+    <div class="nav-links" id="navLinks">
+      <a href="#plans-sec" class="nav-chip" data-nav="plans-sec">方案價格</a>
+      <a href="#roi-sec" class="nav-chip" data-nav="roi-sec">省錢試算</a>
+      <a href="#inc-sec" class="nav-chip" data-nav="inc-sec">買斷說明</a>
+      <a href="#addon-sec" class="nav-chip" data-nav="addon-sec">自選加購</a>
+      <a href="#pay-guide" class="nav-chip" data-nav="pay-guide">開通與付款</a>
+      <a href="#faq" class="nav-chip" data-nav="faq">常見問題</a>
+    </div>
+  </div>
+</nav>
+
+<div id="top" class="wrap">
+
+  <header class="hero-banner">
     <div class="brand-name">Sibyl Design</div>
     <div class="brand-sub">讓管理變簡單 ・ 讓美業更有價值</div>
     <div class="divider"><span></span></div>
-    <h1>預約系統價目表</h1>
-    <p class="lead">三種方式，選一種適合你店裡的就好。<br>價格都寫在這裡，<strong>不用私訊猜來猜去</strong>。</p>
+    <h1>Sibyl 數位管家｜美業專屬預約系統 官方報價</h1>
+    <p class="lead">三種方式，選一種適合你店裡的就好</p>
+    <div class="hero-philosophy">
+      <span class="em-title">你開的是工作室，不是 24 小時客服中心</span>
+      白天站著操作已經耗盡體力，下班後還要回覆「明天幾點有空」、翻手寫本對儲值餘額、擔心週末黃金時段被臨時放鳥，甚至在發生過敏或退費爭議時因為只有口頭約定而百口莫辯。<br>
+      <b>Sibyl 數位管家終結繁雜私訊與對帳痛點，打造為營運現場量身打磨的自動化大腦</b>（提供低門檻月繳、年繳或一次買斷方案，自由選擇）。
+    </div>
   </header>
 
-  <div class="toggle-wrap" role="group" aria-label="版本切換">
-    <div class="toggle">
-      <button type="button" id="btn-beauty" data-ver-btn="beauty" aria-pressed="true">美業版</button>
-      <button type="button" id="btn-pet" data-ver-btn="pet" aria-pressed="false">寵美版</button>
+  <div id="plans-sec" class="toggle-wrap" role="group" aria-label="版本切換">
+    <div class="toggle" id="verToggleBox" data-active="beauty">
+      <div class="toggle-pill"></div>
+      <button type="button" id="btn-beauty" data-ver-btn="beauty" aria-pressed="true"><i class="fa-solid fa-scissors"></i> 美業版</button>
+      <button type="button" id="btn-pet" data-ver-btn="pet" aria-pressed="false"><i class="fa-solid fa-paw"></i> 寵美版</button>
     </div>
   </div>
-  <p class="pet-note" id="petNote" hidden>🐾 <b>寵美版已包含「寵美與寵美住宿」模組</b>，所以買斷價比美業版多 NT$1,000，開通後就能直接用。</p>
+  <p class="pet-note" id="petNote" hidden><i class="fa-solid fa-paw" style="color:var(--gold-dark);margin-right:6px"></i><b>寵美版已包含「寵美與寵美住宿」模組</b>，所以買斷價比美業版多 NT$1,000，開通後就能直接用。</p>
 
   <!-- PLANS -->
   <div class="plans">
-    <!-- Monthly -->
+    <!-- Monthly / Yearly -->
     <article class="card">
       <div class="plan-label">輕鬆開始</div>
-      <div class="plan-name">月租版</div>
+      <div class="plan-name">月租／年繳訂閱版</div>
       <div class="price"><span class="nt">NT$</span><span class="amt">680</span><span class="per">／月</span></div>
-      <p class="price-alt">年繳 <b>NT$6,800</b>，等於送 2 個月</p>
+      <p class="price-alt">或年繳 <b>NT$ 6,600</b>（一次付清 365 天，現省 NT$1,560）</p>
       <ul>
         <li><b>全部 9 個模組一次開通</b></li>
         <li>新功能持續升級，訂閱期間自動享有</li>
-        <li>不用一次拿出一大筆錢</li>
+        <li>月繳每月 10 號自動扣款，隨時可停無違約金</li>
         <li>預約、排程、收銀、會員查詢都包含</li>
       </ul>
       <p class="basic-note">適合想先用用看、或不想一次付清的店家。</p>
+      <div class="card-cta">
+        <button type="button" onclick="jumpToOrderWithPlan('monthly')" class="pay-btn sub-btn">選擇月繳 680 填表開通 <i class="fa-solid fa-arrow-right"></i></button>
+        <button type="button" onclick="jumpToOrderWithPlan('yearly')" class="pay-btn">選擇年繳 6,600 填表開通 <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
     </article>
 
-    <!-- Standard -->
+    <!-- Standard Buyout -->
     <article class="card">
       <div class="plan-label">一家店開門夠用</div>
       <div class="plan-name">標準買斷版</div>
-      <div class="price"><span class="nt">NT$</span><span class="amt" data-beauty="13,800" data-pet="14,800">13,800</span><span class="per">／一次付清</span></div>
-      <p class="price-alt">買一次，永久使用</p>
-      <div class="saving">單獨加購合計 <b data-beauty="NT$31,000" data-pet="NT$31,000">NT$31,000</b><br>套餐價 <span class="big" data-beauty="NT$13,800" data-pet="NT$14,800">NT$13,800</span></div>
+      <div class="price"><span class="nt">NT$</span><span class="amt" data-beauty="13,800" data-pet="14,800">13,800</span><span class="per">／一次買斷</span></div>
+      <p class="price-alt">提供信用卡 3 期 ・ ATM 轉帳</p>
+      <div class="saving">單獨加購合計 <b>NT$31,000</b><br>套餐價 <span class="big" data-beauty="NT$13,800" data-pet="NT$14,800">NT$13,800</span></div>
       <ul>
         <li>預約審核與訂金機制</li>
         <li>多專員管理與獨立排班</li>
@@ -171,15 +579,18 @@
         <li class="dim" data-pet-only style="display:none">寵美與寵美住宿專用</li>
       </ul>
       <p class="basic-note">再加上基本功能：預約、排程、收銀、會員查詢。</p>
+      <div class="card-cta">
+        <button type="button" onclick="jumpToOrderBuyout('std')" class="pay-btn">選擇標準買斷版 填表開通 <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
     </article>
 
-    <!-- Flagship -->
+    <!-- Flagship Buyout -->
     <article class="card featured">
-      <div class="badge">功能最完整</div>
+      <div class="badge">功能最完整・含稅</div>
       <div class="plan-label">一次買齊</div>
       <div class="plan-name">旗艦買斷版</div>
-      <div class="price"><span class="nt">NT$</span><span class="amt" data-beauty="19,800" data-pet="20,800">19,800</span><span class="per">／一次付清</span></div>
-      <p class="price-alt">買一次，永久使用</p>
+      <div class="price"><span class="nt">NT$</span><span class="amt" data-beauty="19,800" data-pet="20,800">19,800</span><span class="per">／一次買斷</span></div>
+      <p class="price-alt">提供信用卡 3 期 ・ ATM 轉帳</p>
       <div class="saving">單獨加購合計 <b>NT$61,000</b><br>套餐價 <span class="big" data-beauty="NT$19,800" data-pet="NT$20,800">NT$19,800</span></div>
       <ul>
         <li><b>全部 9 個模組一次買齊</b></li>
@@ -193,85 +604,371 @@
         <li>定型化契約與數位簽署</li>
         <li>寵美與寵美住宿專用</li>
       </ul>
+      <div class="card-cta">
+        <button type="button" onclick="jumpToOrderBuyout('flg')" class="pay-btn">選擇旗艦買斷版 填表開通 <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
     </article>
   </div>
 
-  <!-- BUYOUT INCLUDES -->
-  <section aria-labelledby="inc-title">
+  <!-- 互動式省錢試算器 -->
+  <section id="roi-sec" class="reveal" aria-labelledby="roi-title">
     <div class="sec-head">
-      <h2 id="inc-title">買斷版，包含什麼？</h2>
+      <h2 id="roi-title"><i class="fa-solid fa-calculator"></i> 算算看：你的店適合訂閱還是買斷？</h2>
+      <p>拖動下方滑桿，立刻試算不同使用年限與一般高月費／抽成平台的費用差距</p>
+    </div>
+    <div class="calc-box">
+      <div class="slider-group">
+        <div class="slider-card">
+          <div class="slider-top">
+            <label for="rng-years">預計使用年數</label>
+            <span id="lbl-years">3 年</span>
+          </div>
+          <input type="range" id="rng-years" min="1" max="5" step="1" value="3" />
+        </div>
+        <div class="slider-card">
+          <div class="slider-top">
+            <label for="rng-other-fee">一般系統月費（約 NT$1,500～3,000）</label>
+            <span id="lbl-other-fee">NT$ 2,000 / 月</span>
+          </div>
+          <input type="range" id="rng-other-fee" min="1200" max="3500" step="100" value="2000" />
+        </div>
+      </div>
+
+      <div class="calc-results">
+        <div class="res-card">
+          <div class="rt">一般系統累積花費</div>
+          <div class="rv" id="res-other-total">NT$ 72,000</div>
+          <div class="rs">年年持續扣月租</div>
+        </div>
+        <div class="res-card">
+          <div class="rt">Sibyl 年繳訂閱（6,600/年）</div>
+          <div class="rv" id="res-sub-total">NT$ 19,800</div>
+          <div class="rs" id="res-sub-save">約省下 NT$ 52,200</div>
+        </div>
+        <div class="res-card win">
+          <div class="rt">Sibyl 旗艦買斷版（一次付清）</div>
+          <div class="rv" id="res-buy-total">NT$ 19,800</div>
+          <div class="rs" id="res-buy-save">約省下 NT$ 52,200・之後 0 月費</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 打造您的專屬數位門面 -->
+  <section class="reveal" aria-labelledby="deluxe-title">
+    <div class="sec-head">
+      <h2 id="deluxe-title"><i class="fa-solid fa-gem"></i> 打造您的專屬數位門面</h2>
+      <p>【豪華品牌買斷版】 (含稅) — 適用對象：重視品牌與熟客經營</p>
+    </div>
+    <div class="highlight-panel">
+      <div class="spec-grid">
+        <div class="spec-item"><b>後台介面</b>類 App 精美老闆行動後台</div>
+        <div class="spec-item"><b>預約管理</b>狀態追蹤 + 視覺化月曆</div>
+        <div class="spec-item"><b>通知系統</b>全自動提醒（預約信件副本）</div>
+        <div class="spec-item"><b>數據統計</b>當日 / 當月總業績顯示</div>
+      </div>
+      <div class="notice-strip">
+        <b>核心優勢：</b>全功能一應俱全，這不僅是系統，是能為您節省每日行政成本的數位大腦。全系列後台皆內建「功能許願池」，歡迎提出現場營運需求，經團隊評估採納後統一納入版本升級。
+      </div>
+    </div>
+  </section>
+
+  <!-- BUYOUT INCLUDES -->
+  <section id="inc-sec" class="reveal" aria-labelledby="inc-title">
+    <div class="sec-head">
+      <h2 id="inc-title"><i class="fa-solid fa-shield-halved"></i> 買斷版，包含什麼？</h2>
       <p>先講清楚，買了之後才不會有誤會。</p>
     </div>
     <div class="two-col">
       <div class="box inc">
-        <h3>✓ 有包含</h3>
+        <h3><i class="fa-solid fa-circle-check"></i> 有包含</h3>
         <ul>
-          <li>購買當下版本、你買的全部功能</li>
-          <li>永久使用，不用再付月費</li>
-          <li>故障修復</li>
-          <li>安全更新</li>
-          <li>LINE 改版時的相容性更新</li>
-          <li>開通教學，教你怎麼開始用</li>
+          <li>購買當下版本、你買的全部功能，永久使用不收月費</li>
+          <li>故障修復與系統穩定度維護</li>
+          <li>伺服器安全更新</li>
+          <li>LINE 官方改版時的相容性更新</li>
+          <li>開通教學與後台「功能許願池」提案權益</li>
         </ul>
       </div>
       <div class="box exc">
-        <h3>沒有包含</h3>
+        <h3><i class="fa-solid fa-circle-minus"></i> 沒有包含</h3>
         <ul>
-          <li><b>未來的新功能與新模組</b> — 之後想用，可以再加購或參加下面的升級方案</li>
-          <li><b>客製化修改</b> — 有特別想要的改法，另外報價</li>
-          <li><b>一對一客服與優先支援</b> — 不在買斷範圍內</li>
+          <li><b>未來推出的全新獨立大模組</b> — 之後若有推出全新模組想使用，可依需求單獨加購</li>
+          <li><b>一對一客製化修改</b> — 系統為標準化產品，不提供個別店家客製改寫</li>
+          <li><b>專屬一對一優先支援</b> — 採標準線上客服管道依序協助</li>
         </ul>
       </div>
     </div>
   </section>
 
-  <!-- OPTIONAL UPGRADE -->
-  <section aria-labelledby="up-title">
+  <!-- 付款與開立發票 -->
+  <section class="reveal" aria-labelledby="pay-policy-title">
     <div class="sec-head">
-      <h2 id="up-title">自選升級方案</h2>
-      <p>完全不強制。要不要參加，你自己決定就好。</p>
+      <h2 id="pay-policy-title"><i class="fa-solid fa-file-invoice-dollar"></i> 付款方式與統一發票開立</h2>
+      <p>保障雙方權益，所有交易規範透明公開</p>
     </div>
-    <div class="upgrade">
-      <div class="upgrade-grid">
-        <div class="up-item">
-          <div class="t">標準版升級</div>
-          <div class="p">NT$1,800 <small>／年</small></div>
-        </div>
-        <div class="up-item">
-          <div class="t">全配版升級</div>
-          <div class="p">NT$2,400 <small>／年</small></div>
-        </div>
-      </div>
-      <div class="reassure">
-        <div>有參加，才享有<b>當年度新功能、新模組</b>的開通權益。</div>
-        <div>沒有參加也沒關係 — <b>系統照常用原本的版本，不會停用、不會被鎖住。</b></div>
-        <div>故障修復、安全更新、LINE 改版相容性更新，<b>一樣免費</b>，不會因為沒參加就不處理。</div>
-        <div>舊客戶不追溯，之前的約定照舊。</div>
-      </div>
+    <div class="box plain">
+      <ul>
+        <li><b>多元安全付款：</b>系統全面採用統一金流 (PAYUNi) 官方加密付款。訂閱制提供月繳定期定額與年繳單筆付款；買斷版提供<b>一次付清</b>、<b>信用卡 3 期</b>與 <b>ATM 轉帳</b>。</li>
+        <li><b>自動開通與權限：</b>付款完成後系統將即時建立專屬資料庫與後台入口；訂閱制若未於約定日完成續期支付，系統將於次日零時自動暫停存取權限，入帳後立即恢復。</li>
+        <li><b>統一發票開立：</b>本服務依法開立統一發票。請於付款時填寫您的「抬頭/姓名」與「寄送電子信箱」，採分期或月繳付款者，將於每期款項入帳後自動寄送當期電子發票。</li>
+      </ul>
     </div>
   </section>
 
-  <!-- ADD-ON -->
-  <section aria-labelledby="addon-title">
+  <!-- ADD-ON 互動式自選加購試算 -->
+  <section id="addon-sec" class="reveal" aria-labelledby="addon-title">
     <div class="sec-head">
-      <h2 id="addon-title">之後想單獨加購，也可以</h2>
-      <p>先買套餐，之後缺哪個再補哪個就好。下面是單買一個模組的價格。</p>
+      <h2 id="addon-title"><i class="fa-solid fa-cubes"></i> 之後想單獨加購，也可以（點擊可試算）</h2>
+      <p>先買套餐，之後缺哪個再補哪個就好。直接點擊下方模組可試算加購總額與複製清單。</p>
     </div>
-    <div class="addon-list">
-      <div class="addon-row"><div class="addon-name">預約審核與訂金機制<small>店家確認後才接單，先收訂金更安心</small></div><div class="addon-price"><small>NT$</small> 4,800</div></div>
-      <div class="addon-row"><div class="addon-name">多專員管理與獨立排班<small>每位專員有自己的班表與工作台</small></div><div class="addon-price"><small>NT$</small> 5,800</div></div>
-      <div class="addon-row"><div class="addon-name">專員抽成與指定獎金、業績與進銷存<small>抽成、獎金、業績報表與進銷存一起算</small></div><div class="addon-price"><small>NT$</small> 6,800</div></div>
-      <div class="addon-row"><div class="addon-name">LINE 智慧推播與互動<small>接單通知、防放鳥提醒、LINE 互動價目表</small></div><div class="addon-price"><small>NT$</small> 7,800</div></div>
-      <div class="addon-row"><div class="addon-name">會員儲值金與包卡系統<small>儲值餘額、包卡堂數核銷與追蹤</small></div><div class="addon-price"><small>NT$</small> 6,800</div></div>
-      <div class="addon-row"><div class="addon-name">行銷促銷與展示<small>活動折扣、作品展示與好評專區</small></div><div class="addon-price"><small>NT$</small> 3,800</div></div>
-      <div class="addon-row"><div class="addon-name">後台自動化與聯絡輔助<small>一鍵聯絡客人、自動寄送預約確認</small></div><div class="addon-price"><small>NT$</small> 2,800</div></div>
-      <div class="addon-row"><div class="addon-name">定型化契約與數位簽署<small>線上簽約、簽署紀錄留存</small></div><div class="addon-price"><small>NT$</small> 4,800</div></div>
-      <div class="addon-row"><div class="addon-name">寵美與寵美住宿專用<small>為寵物美容與住宿需求設計的完整功能</small></div><div class="addon-price"><small>NT$</small> 8,800</div></div>
+    <div class="addon-list" id="addonList">
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="audit" data-addon-name="預約審核與訂金機制" data-addon-price="4800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">預約審核與訂金機制<small>店家確認後才接單，先收訂金更安心</small></div></div>
+        <div class="addon-price"><small>NT$</small> 4,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="staff" data-addon-name="多專員管理與獨立排班" data-addon-price="5800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">多專員管理與獨立排班<small>每位專員有自己的班表與工作台</small></div></div>
+        <div class="addon-price"><small>NT$</small> 5,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="revenue" data-addon-name="專員抽成與指定獎金、業績與進銷存" data-addon-price="6800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">專員抽成與指定獎金、業績與進銷存<small>抽成、獎金、業績報表與進銷存一起算</small></div></div>
+        <div class="addon-price"><small>NT$</small> 6,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="line_push" data-addon-name="LINE 智慧推播與互動" data-addon-price="7800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">LINE 智慧推播與互動<small>接單通知、防放鳥提醒、LINE 互動價目表</small></div></div>
+        <div class="addon-price"><small>NT$</small> 7,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="wallet" data-addon-name="會員儲值金與包卡系統" data-addon-price="6800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">會員儲值金與包卡系統<small>儲值餘額、包卡堂數核銷與追蹤</small></div></div>
+        <div class="addon-price"><small>NT$</small> 6,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="reviews" data-addon-name="行銷促銷與展示" data-addon-price="3800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">行銷促銷與展示<small>活動折扣、作品展示與好評專區</small></div></div>
+        <div class="addon-price"><small>NT$</small> 3,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="slots" data-addon-name="後台自動化與聯絡輔助" data-addon-price="2800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">後台自動化與聯絡輔助<small>一鍵聯絡客人、自動寄送預約確認</small></div></div>
+        <div class="addon-price"><small>NT$</small> 2,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="contract" data-addon-name="定型化契約與數位簽署" data-addon-price="4800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">定型化契約與數位簽署<small>線上簽約、簽署紀錄留存</small></div></div>
+        <div class="addon-price"><small>NT$</small> 4,800</div>
+      </div>
+      <div class="addon-row" role="checkbox" aria-checked="false" tabindex="0" data-addon-id="boarding" data-addon-name="寵美與寵美住宿專用" data-addon-price="8800">
+        <div class="addon-left"><span class="addon-cb"><i class="fa-solid fa-check"></i></span><div class="addon-name">寵美與寵美住宿專用<small>為寵物美容與住宿需求設計的完整功能</small></div></div>
+        <div class="addon-price"><small>NT$</small> 8,800</div>
+      </div>
     </div>
+
+    <div class="addon-calc-bar">
+      <div class="addon-calc-info">
+        已勾選 <span id="addonCount">0</span> 個加購模組，合計：<b id="addonSum">NT$ 0</b>
+        <div class="addon-tip" id="addonAdvice"><i class="fa-solid fa-circle-info"></i> 點擊上方任一模組即可試算組合金額</div>
+      </div>
+      <button type="button" id="copyAddonsBtn" class="copy-list-btn"><i class="fa-brands fa-line"></i> 複製加購清單私訊 LINE</button>
+    </div>
+
     <p class="note">寵美版買斷已包含「寵美與寵美住宿」模組，不用再另外加購這一項。</p>
   </section>
 
+  <!-- Sibyl 數位管家的真心話 -->
+  <section class="reveal" aria-labelledby="heart-title">
+    <div class="heart-box">
+      <h3 id="heart-title"><i class="fa-solid fa-feather-pointed"></i> Sibyl 數位管家的真心話</h3>
+      <p>這套系統是我的心血，我非常看重系統的『穩定度』。</p>
+      <p>在成為系統設計師之前，我曾在第一線處理過無數筆訂單與客訴爭議，我比誰都清楚，現場忙碌時根本沒空點十幾個步驟去記帳，客人也不會為了預約而去下載註冊一個繁瑣的 APP。我們不接零散的客製改寫，而是把所有店家的好點子集中在後台「功能許願池」，經過完整邏輯驗證後再統一升級，確保每位老闆拿到的都是最穩定、不會隨便出錯的版本。</p>
+      <p>想讓您的工作室完成數位升級嗎？歡迎直接填寫下方店家資料並前往付款，我們立即為您建立專屬系統！</p>
+    </div>
+  </section>
+
+  <!-- 尊榮店家建檔與一體化開通結帳台 (自動串接 Super 總管訂閱／買斷分頁) -->
+  <section id="pay-guide" class="reveal" aria-labelledby="pay-guide-title">
+    <div class="sec-head">
+      <h2 id="pay-guide-title"><i class="fa-solid fa-key"></i> 填寫店家資料 ＆ 前往 PAYUNi 安全付款</h2>
+      <p>填寫基本資料後前往統一金流付款，系統將自動寫入總管中心對應分頁建立專屬資料庫</p>
+    </div>
+    <div class="checkout-box">
+      <div class="pay-method-pills">
+        <span class="pay-pill"><i class="fa-solid fa-lock"></i> 統一金流 PAYUNi 加密交易</span>
+        <span class="pay-pill"><i class="fa-solid fa-credit-card"></i> 買斷版提供信用卡 3 期</span>
+        <span class="pay-pill"><i class="fa-solid fa-building-columns"></i> 買斷版提供 ATM 轉帳</span>
+        <span class="pay-pill"><i class="fa-solid fa-receipt"></i> 開立統一發票</span>
+      </div>
+
+      <!-- 步驟 1：選擇方案 -->
+      <div class="step-title"><span class="step-num">1</span> 選擇訂購方案（訂閱制 或 一次買斷版）</div>
+      <div class="plan-selector" role="radiogroup" aria-label="選擇付款方案">
+        <button type="button" class="sel-btn" data-plan-key="monthly" aria-checked="true">
+          <span class="tag-type tag-sub">訂閱制</span>
+          <span class="st">月繳方案</span>
+          <span class="sp">NT$ 680 / 月</span>
+          <span class="sd">每月 10 號自動扣款</span>
+        </button>
+        <button type="button" class="sel-btn" data-plan-key="yearly" aria-checked="false">
+          <span class="tag-type tag-sub">訂閱制・最推薦</span>
+          <span class="st">年度旗艦方案</span>
+          <span class="sp">NT$ 6,600 / 年</span>
+          <span class="sd">單筆開通 365 天</span>
+        </button>
+        <button type="button" class="sel-btn" data-plan-key="beauty_std" aria-checked="false">
+          <span class="tag-type tag-life">一次買斷</span>
+          <span class="st">美業｜標準買斷版</span>
+          <span class="sp">NT$ 13,800</span>
+          <span class="sd">信用卡 3 期 / ATM 轉帳</span>
+        </button>
+        <button type="button" class="sel-btn" data-plan-key="beauty_flg" aria-checked="false">
+          <span class="tag-type tag-life">一次買斷</span>
+          <span class="st">美業｜旗艦買斷版</span>
+          <span class="sp">NT$ 19,800</span>
+          <span class="sd">信用卡 3 期 / ATM 轉帳</span>
+        </button>
+        <button type="button" class="sel-btn" data-plan-key="pet_std" aria-checked="false">
+          <span class="tag-type tag-life">一次買斷</span>
+          <span class="st">寵美｜標準買斷版</span>
+          <span class="sp">NT$ 14,800</span>
+          <span class="sd">信用卡 3 期 / ATM 轉帳</span>
+        </button>
+        <button type="button" class="sel-btn" data-plan-key="pet_flg" aria-checked="false">
+          <span class="tag-type tag-life">一次買斷</span>
+          <span class="st">寵美｜旗艦買斷版</span>
+          <span class="sp">NT$ 20,800</span>
+          <span class="sd">信用卡 3 期 / ATM 轉帳</span>
+        </button>
+      </div>
+
+      <!-- 步驟 2：填寫店家與負責人資料 -->
+      <div class="step-title"><span class="step-num">2</span> 填寫店家與負責人員資料（建檔開通專用）</div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="storeName">沙龍 / 店家名稱<span class="req">*</span></label>
+          <input type="text" id="storeName" placeholder="例如：XX美學沙龍 / 斑比寵物沙龍" required>
+        </div>
+        <div class="field">
+          <label for="order-slug">自訂專屬前台英文短網址代稱<span class="req">*</span></label>
+          <div class="slug-wrap">
+            <span class="slug-prefix">salon.heysibyl.com/</span>
+            <input type="text" id="order-slug" autocapitalize="none" autocomplete="off" maxlength="30" placeholder="her-salon" required>
+          </div>
+          <span class="hint">僅限小寫英文、數字與中線 -（3～30 字）</span>
+        </div>
+
+        <div class="field form-full">
+          <label>門市主營類別（自動套用對應版型與功能）</label>
+          <div class="mode-radios" id="industryRadioGroup">
+            <label class="mode-radio-card active">
+              <input type="radio" name="industryChoice" value="beauty" checked>
+              <div>
+                <div style="font-weight:800;font-size:13.5px">純美業沙龍版</div>
+                <div style="font-size:11.5px;color:var(--muted)">美髮 / 美甲美睫 / 采耳美容 / SPA</div>
+              </div>
+            </label>
+            <label class="mode-radio-card">
+              <input type="radio" name="industryChoice" value="pet_hotel">
+              <div>
+                <div style="font-weight:800;font-size:13.5px">寵物美容＋安親住宿旗艦版</div>
+                <div style="font-size:11.5px;color:var(--muted)">含毛孩履歷、房況日曆、供餐與接送</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="buyerName">負責人員姓名<span class="req">*</span></label>
+          <input type="text" id="buyerName" placeholder="請輸入負責人姓名" required>
+        </div>
+        <div class="field">
+          <label for="buyerPhone">聯絡手機號碼<span class="req">*</span></label>
+          <input type="tel" id="buyerPhone" inputmode="numeric" maxlength="10" placeholder="例如：0912345678" required>
+        </div>
+        <div class="field">
+          <label for="buyerEmail">電子信箱（接收後台入口與統一發票）<span class="req">*</span></label>
+          <input type="email" id="buyerEmail" placeholder="例如：owner@gmail.com" required>
+        </div>
+        <div class="field">
+          <label for="buyerLineName">負責人員 LINE 稱呼（選填，方便對照）</label>
+          <input type="text" id="buyerLineName" placeholder="例如：Emma店長">
+        </div>
+      </div>
+
+      <!-- LINE 身分一鍵帶入 -->
+      <div class="line-bind-card">
+        <div style="font-size:12.5px">
+          <div style="font-weight:800;color:var(--ink)">LINE 身分一鍵連動（建議綁定）</div>
+          <div style="color:var(--muted);font-size:11.5px">授權後自動帶入稱呼與 UID，日後新預約直接推播至手機</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span id="line-auth-badge" class="line-bind-badge">未連動</span>
+          <button type="button" id="lineBindBtn" class="line-bind-btn"><i class="fa-brands fa-line"></i> <span id="line-auth-btn-text">一鍵連動 LINE</span></button>
+        </div>
+      </div>
+
+      <!-- 方案總結與確認送出 -->
+      <div class="summary-bar">
+        <span class="lbl">您選擇的方案</span>
+        <span class="val" id="selectedPlanSummary">月繳方案 NT$ 680 / 月（每月 10 號自動扣款）</span>
+        <div class="route-hint" id="superRouteHint"><i class="fa-solid fa-folder-tree"></i> 建檔分類：將自動寫入總管【全租戶店家名冊（訂閱制）】分頁</div>
+      </div>
+
+      <button type="button" id="submitOrderBtn" class="primary-pay-cta">
+        <span class="t1">確認無誤</span>
+        <span class="t2">建立店家資料並前往 PAYUNi 安全付款 <i class="fa-solid fa-arrow-right"></i></span>
+      </button>
+
+      <p class="security-note">
+        付款在統一金流 PAYUNi 頁面完成，本站不儲存您的信用卡資料。<br>
+        想買斷？不用填表，<a href="https://line.me/R/oaMessage/@480kqjoj/?買斷" target="_blank" rel="noopener"><strong>LINE 私訊詢問</strong></a>。
+      </p>
+    </div>
+  </section>
+
+  <!-- 軟體服務條款、定期扣款授權與隱私權保護聲明 -->
+  <section class="reveal" aria-labelledby="terms-title">
+    <div class="terms-box">
+      <h3 id="terms-title">軟體服務條款、定期扣款授權與隱私權保護聲明</h3>
+      <p><b>1. 第三方金流與定期定額授權：</b>本服務全面透過 PAYUNi (統一金流) 官方加密平台進行交易。選用【月繳方案】之客戶，即代表同意授權商店【Sibyl Design】透過 PAYUNi 平台綁定信用卡進行日後續期付款（固定於每月 10 號定期扣款），扣款成立後將收到 PAYUNi 官方發送之「續期收款-訂單成立」信件；電子發票亦將自動開立並寄發至信箱。PayUni 是統一企業集團旗下統一數網股份有限公司的第三方支付品牌。</p>
+      <p><b>2. 數位服務開通：</b>本系統為雲端 SaaS 軟體授權服務，付款完成後系統將即時建立專屬資料庫與後台管理入口，依消保法第 19 條規定，屬於「非以有形媒介提供之數位內容線上服務」，一經開通即完成履約。</p>
+      <p><b>3. 退費與終止政策：</b>自開通日起算 7 日內，若系統遭遇重大功能缺陷且經技術客服協助後仍無法排除者，得申請全額退還該期款項。月繳客戶可隨時聯繫官方客服或於官方 LINE（@480kqjoj）告知店名，由技術人員於後台協助停止下期定期扣款。</p>
+      <p><b>4. 資料安全保護：</b>本系統採用 Google 雲端與 Supabase 企業級無伺服器架構，全站全程採用 TLS/SSL 銀行級高規格加密傳輸，無傳統主機後門風險，您與顧客填寫之預約排程及店內資料受到完整隱私保護，本公司絕不向任何第三方出售、洩漏或挪作他用。</p>
+    </div>
+  </section>
+
+  <!-- 下單前，大家最常問 -->
+  <section id="faq" class="reveal" aria-labelledby="faq-title">
+    <div class="sec-head">
+      <h2 id="faq-title"><i class="fa-solid fa-circle-question"></i> 下單前，大家最常問</h2>
+    </div>
+    <div class="faq-list">
+      <details class="faq"><summary>我不會設定，也沒有技術背景可以用嗎？</summary>
+        <div class="faq-a">可以。付款開通後會給您專屬後台入口與操作手冊，遇到問題直接在官方 LINE（@480kqjoj）詢問，由我們協助您設定。</div></details>
+      <details class="faq"><summary>月繳可以隨時停嗎？會有違約金嗎？</summary>
+        <div class="faq-a">月繳每月 10 號由 PAYUNi 自動扣款，隨時可聯繫官方 LINE（@480kqjoj）告知店名，由我們協助停止下期扣款，無違約金。</div></details>
+      <details class="faq"><summary>年繳到期會自動扣款嗎？</summary>
+        <div class="faq-a">不會。年繳是一次付清 365 天，不會自動刷卡；到期前 7 天會以信件與 LINE 提醒您是否續約。</div></details>
+      <details class="faq"><summary>買斷版怎麼買？多少錢？</summary>
+        <div class="faq-a">美業標準買斷版 NT$13,800、旗艦買斷版 NT$19,800；寵美標準買斷版 NT$14,800、旗艦買斷版 NT$20,800（皆含稅，提供信用卡 3 期與 ATM 轉帳）。可直接點選上方方案填寫店家資料並前往 PAYUNi 付款，或點擊「<a href="https://line.me/R/oaMessage/@480kqjoj/?買斷" target="_blank" rel="noopener">LINE 私訊詢問</a>」先聊需求再購買。</div></details>
+      <details class="faq"><summary>可以先試用看看嗎？</summary>
+        <div class="faq-a">可以。到官方 LINE（@480kqjoj）送出「美業體驗」，會收到示範前台的實測連結與操作手冊，先玩過再決定。</div></details>
+      <details class="faq"><summary>付款後多久可以用？</summary>
+        <div class="faq-a">付款完成後系統會即時建立您的專屬後台與資料庫，入口資訊會透過官方 LINE 與您填寫的信箱通知。請先加入官方 LINE（@480kqjoj）以確保收得到。</div></details>
+      <details class="faq"><summary>不滿意可以退費嗎？</summary>
+        <div class="faq-a">自開通日起算 7 日內，若系統遭遇重大功能缺陷，且經技術客服協助後仍無法排除，可申請全額退還該期款項。詳見上方服務條款。</div></details>
+      <details class="faq"><summary>我只想要其中一兩個小功能，也要訂閱嗎？</summary>
+        <div class="faq-a">不用。我們另有單項微工具（報價單、會員集點、簡易 POS、定型化契約等），可以單買。<a href="https://tools.heysibyl.com/order_tools.html" target="_blank" rel="noopener">前往單項微工具訂購頁</a>。</div></details>
+    </div>
+  </section>
+
+  <!-- 頁尾 -->
   <footer>
+    <a href="https://line.me/R/oaMessage/@480kqjoj/?美業體驗" target="_blank" rel="noopener" class="line-cta">
+      <i class="fa-brands fa-line"></i> 聯繫 Sibyl 官方線上客服
+    </a>
+    <div class="footer-links">
+      <a href="https://heysibyl.com" target="_blank" rel="noopener">官方網站</a>
+      <a href="https://tools.heysibyl.com/order_tools.html" target="_blank" rel="noopener">單項微工具</a>
+      <a href="https://tools.heysibyl.com/tutorial.html" target="_blank" rel="noopener">使用教學</a>
+      <a href="https://line.me/R/oaMessage/@480kqjoj/?買斷" target="_blank" rel="noopener">買斷諮詢</a>
+    </div>
     <div class="f-brand">Sibyl Design</div>
     <p>有問題直接私訊問就好，不用不好意思。<br>先了解清楚，再決定要不要用。</p>
     <div class="pill-row">
@@ -279,22 +976,161 @@
       <span class="pill">會員 ・ 儲值 ・ 包卡</span>
       <span class="pill">契約 ・ LINE 推播</span>
     </div>
+    <p style="margin-top:16px;font-weight:700;">希貝兒設計所 | 統一編號 61347275</p>
+    <p style="font-size:12px;opacity:.75;">© 2026 SIBYL.DESIGN All Rights Reserved</p>
   </footer>
 
 </div>
+
+<!-- 手機版底部固定快捷列（無 emoji，使用質感圖示） -->
+<div id="mobileStickyBar" class="mobile-sticky">
+  <a href="https://line.me/R/oaMessage/@480kqjoj/?美業體驗" target="_blank" rel="noopener" class="m-btn-line"><i class="fa-brands fa-line" style="color:#06C755"></i> 先體驗</a>
+  <a href="#pay-guide" class="m-btn-pay">填寫資料・前往付款 <i class="fa-solid fa-arrow-right"></i></a>
+</div>
+
+<!-- 回到頂部按鈕 -->
+<button type="button" id="topFab" class="top-fab" aria-label="回到頂部"><i class="fa-solid fa-arrow-up"></i></button>
+
 <script>
 (function(){
-  // 單一檔案切換：全部邏輯內嵌，不依賴任何外部檔案或網路連線
+  var SUPABASE_URL = "https://kwbxskvnfejfguuwzqfr.supabase.co";
+  var SUPABASE_ANON_KEY = "sb_publishable_JnpaLZVnGkW9Jr967LeYuQ_d8bXwfnz";
+  var LIFF_ID = "2011183690-A3PkQLO3";
+
+  var currentVer = 'beauty';
+  var selectedPlanKey = 'monthly';
+  var buyerLineUid = '';
+  var buyerLineName = '';
+  var isSubmitting = false;
+
+  /* 買斷版預設開通模組清單（與 super 總管 SYSTEM_MODULES_CATALOG 完全對齊） */
+  var STD_BEAUTY_MODULES = ['audit', 'staff', 'wallet', 'packages', 'contract'];
+  var STD_PET_MODULES    = ['audit', 'staff', 'wallet', 'packages', 'contract', 'pets', 'boarding'];
+  var FLG_ALL_MODULES    = ['wallet', 'packages', 'coupons', 'inventory', 'revenue', 'contract', 'pets', 'boarding', 'reviews', 'slots', 'line_push', 'blacklist'];
+
+  var PLAN_DATA = {
+    monthly: {
+      planType: 'subscription',
+      planTitle: '月繳方案',
+      industry: null,
+      modules: [],
+      summary: '月繳方案 NT$ 680 / 月（每月 10 號自動扣款）',
+      routeHint: '建檔分類：將自動寫入總管【全租戶店家名冊（訂閱制）】分頁',
+      url: 'https://api.payuni.com.tw/api/period/U072882813/T0xg8NuIJJZ'
+    },
+    yearly: {
+      planType: 'subscription',
+      planTitle: '年度旗艦方案',
+      industry: null,
+      modules: [],
+      summary: '年度旗艦方案 NT$ 6,600 / 年（一次付清）',
+      routeHint: '建檔分類：將自動寫入總管【全租戶店家名冊（訂閱制）】分頁',
+      url: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/9fMi15VUxEnLZDsKltvkC'
+    },
+    beauty_std: {
+      planType: 'lifetime',
+      planTitle: '美業標準買斷版',
+      industry: 'beauty',
+      modules: STD_BEAUTY_MODULES,
+      summary: '美業｜標準買斷版 NT$ 13,800（信用卡 3 期 / ATM 轉帳）',
+      routeHint: '建檔分類：將自動寫入總管【尊榮買斷版專區】分頁（美業標準模組）',
+      url: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/W8nUveHG9TVTGR26tpvRJ'
+    },
+    beauty_flg: {
+      planType: 'lifetime',
+      planTitle: '美業旗艦買斷版',
+      industry: 'beauty',
+      modules: FLG_ALL_MODULES,
+      summary: '美業｜旗艦買斷版 NT$ 19,800（信用卡 3 期 / ATM 轉帳）',
+      routeHint: '建檔分類：將自動寫入總管【尊榮買斷版專區】分頁（美業全配模組）',
+      url: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tHnV0jVyu4FSJFgY7LFP0'
+    },
+    pet_std: {
+      planType: 'lifetime',
+      planTitle: '寵美標準買斷版',
+      industry: 'pet_hotel',
+      modules: STD_PET_MODULES,
+      summary: '寵美｜標準買斷版 NT$ 14,800（信用卡 3 期 / ATM 轉帳）',
+      routeHint: '建檔分類：將自動寫入總管【尊榮買斷版專區】分頁（寵美標準＋住宿模組）',
+      url: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/qzzUpgzvYbnLI9VvwzgoX'
+    },
+    pet_flg: {
+      planType: 'lifetime',
+      planTitle: '寵美旗艦買斷版',
+      industry: 'pet_hotel',
+      modules: FLG_ALL_MODULES,
+      summary: '寵美｜旗艦買斷版 NT$ 20,800（信用卡 3 期 / ATM 轉帳）',
+      routeHint: '建檔分類：將自動寫入總管【尊榮買斷版專區】分頁（寵美全配模組）',
+      url: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/fXWKmVlymb3BHnHMZkZVU'
+    }
+  };
+
+  var toastTimer = null;
+  function showToast(msg){
+    var el = document.getElementById('toast');
+    if(!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+  }
+
+  function formatNT(n){ return 'NT$ ' + Number(n).toLocaleString('zh-TW'); }
+
+  function syncIndustryRadioUI(val){
+    var radios = document.querySelectorAll('input[name="industryChoice"]');
+    for(var i=0;i<radios.length;i++){
+      var isMatch = (radios[i].value === val);
+      radios[i].checked = isMatch;
+      var card = radios[i].closest('.mode-radio-card');
+      if(card) card.classList.toggle('active', isMatch);
+    }
+  }
+
+  /* 選擇方案（同步更新總管分頁歸類提示與業別） */
+  function selectPlan(key){
+    selectedPlanKey = key;
+    var item = PLAN_DATA[key] || PLAN_DATA.monthly;
+    var btns = document.querySelectorAll('[data-plan-key]');
+    for(var i=0;i<btns.length;i++){
+      btns[i].setAttribute('aria-checked', String(btns[i].getAttribute('data-plan-key') === key));
+    }
+    var sumEl = document.getElementById('selectedPlanSummary');
+    var hintEl = document.getElementById('superRouteHint');
+    if(sumEl) sumEl.textContent = item.summary;
+    if(hintEl) hintEl.innerHTML = '<i class="fa-solid fa-folder-tree"></i> ' + item.routeHint;
+    if(item.industry){
+      syncIndustryRadioUI(item.industry);
+    }
+  }
+
+  /* 上方卡片點擊直接帶入對應方案並捲動至填表區 */
+  window.jumpToOrderWithPlan = function(key){
+    selectPlan(key);
+    var sec = document.getElementById('pay-guide');
+    if(sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showToast('已為您選取：' + PLAN_DATA[key].planTitle);
+  };
+
+  window.jumpToOrderBuyout = function(tier){
+    var key = (currentVer === 'pet' ? 'pet_' : 'beauty_') + tier;
+    window.jumpToOrderWithPlan(key);
+  };
+
+  /* 切換美業版 / 寵美版 */
   function setVer(v){
+    currentVer = v;
     var isPet = (v === 'pet');
+    var toggleBox = document.getElementById('verToggleBox');
     var btnBeauty = document.getElementById('btn-beauty');
     var btnPet = document.getElementById('btn-pet');
     var petNote = document.getElementById('petNote');
+    if(toggleBox) toggleBox.setAttribute('data-active', v);
     if(btnBeauty) btnBeauty.setAttribute('aria-pressed', String(!isPet));
     if(btnPet) btnPet.setAttribute('aria-pressed', String(isPet));
     if(petNote){
-      if(isPet){ petNote.removeAttribute('hidden'); }
-      else { petNote.setAttribute('hidden',''); }
+      if(isPet) petNote.removeAttribute('hidden');
+      else petNote.setAttribute('hidden','');
     }
     var els = document.querySelectorAll('[data-beauty]');
     for(var i=0;i<els.length;i++){
@@ -305,19 +1141,415 @@
     for(var j=0;j<petOnly.length;j++){
       petOnly[j].style.display = isPet ? '' : 'none';
     }
+    syncIndustryRadioUI(isPet ? 'pet_hotel' : 'beauty');
+    updateRoiCalc();
+    updateAddonCalc();
   }
-  // 讓舊的 inline 呼叫也能用（相容）
-  window.setVer = setVer;
+
+  /* 互動式省錢試算器 */
+  function updateRoiCalc(){
+    var rngYears = document.getElementById('rng-years');
+    var rngOther = document.getElementById('rng-other-fee');
+    if(!rngYears || !rngOther) return;
+    var years = Number(rngYears.value);
+    var otherMonthly = Number(rngOther.value);
+    var isPet = (currentVer === 'pet');
+    var buyoutPrice = isPet ? 20800 : 19800;
+
+    var otherTotal = otherMonthly * 12 * years;
+    var subTotal = 6600 * years;
+    var subSave = Math.max(0, otherTotal - subTotal);
+    var buySave = Math.max(0, otherTotal - buyoutPrice);
+
+    document.getElementById('lbl-years').textContent = years + ' 年';
+    document.getElementById('lbl-other-fee').textContent = formatNT(otherMonthly) + ' / 月';
+    document.getElementById('res-other-total').textContent = formatNT(otherTotal);
+    document.getElementById('res-sub-total').textContent = formatNT(subTotal);
+    document.getElementById('res-sub-save').textContent = '約省下 ' + formatNT(subSave);
+    document.getElementById('res-buy-total').textContent = formatNT(buyoutPrice);
+    document.getElementById('res-buy-save').textContent = '約省下 ' + formatNT(buySave) + '・之後 0 月費';
+  }
+
+  /* 自選加購模組試算 */
+  var selectedAddons = [];
+  function updateAddonCalc(){
+    var rows = document.querySelectorAll('.addon-row');
+    var sum = 0;
+    selectedAddons = [];
+    for(var i=0;i<rows.length;i++){
+      if(rows[i].getAttribute('aria-checked') === 'true'){
+        var name = rows[i].getAttribute('data-addon-name');
+        var price = Number(rows[i].getAttribute('data-addon-price') || 0);
+        sum += price;
+        selectedAddons.push({ name: name, price: price });
+      }
+    }
+    var cntEl = document.getElementById('addonCount');
+    var sumEl = document.getElementById('addonSum');
+    var advEl = document.getElementById('addonAdvice');
+    if(cntEl) cntEl.textContent = String(selectedAddons.length);
+    if(sumEl) sumEl.textContent = formatNT(sum);
+
+    if(advEl){
+      var isPet = (currentVer === 'pet');
+      var stdPrice = isPet ? 14800 : 13800;
+      var flgPrice = isPet ? 20800 : 19800;
+      if(sum === 0){
+        advEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> 點擊上方任一模組即可試算組合金額';
+      } else if(sum >= flgPrice){
+        advEl.innerHTML = '<i class="fa-solid fa-crown"></i> 單買已超過旗艦買斷價（' + formatNT(flgPrice) + '），直接選旗艦買斷 9 個全包更划算！';
+      } else if(sum >= stdPrice){
+        advEl.innerHTML = '<i class="fa-solid fa-tag"></i> 單買已達標準買斷價（' + formatNT(stdPrice) + '），可直接參考上方買斷套餐！';
+      } else {
+        advEl.innerHTML = '<i class="fa-solid fa-check"></i> 可搭配基本版或之後依需求逐步加購';
+      }
+    }
+  }
+
+  function copyAddonsToLine(){
+    var verLabel = currentVer === 'pet' ? '寵美版' : '美業版';
+    var text = '';
+    if(selectedAddons.length === 0){
+      text = '你好！我想詢問 Sibyl 數位管家（' + verLabel + '）的買斷與加購方案。';
+    } else {
+      var listStr = selectedAddons.map(function(a){ return '・' + a.name + ' (NT$' + a.price.toLocaleString('zh-TW') + ')'; }).join('\n');
+      var total = selectedAddons.reduce(function(acc, cur){ return acc + cur.price; }, 0);
+      text = '你好！我想詢問 Sibyl 數位管家（' + verLabel + '）以下自選模組：\n' + listStr + '\n合計試算：NT$ ' + total.toLocaleString('zh-TW');
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){
+        showToast('已複製加購試算清單！');
+        window.open('https://line.me/R/oaMessage/@480kqjoj/?' + encodeURIComponent(text), '_blank', 'noopener');
+      }).catch(function(){
+        window.open('https://line.me/R/oaMessage/@480kqjoj/?' + encodeURIComponent(text), '_blank', 'noopener');
+      });
+    } else {
+      window.open('https://line.me/R/oaMessage/@480kqjoj/?' + encodeURIComponent(text), '_blank', 'noopener');
+    }
+  }
+
+  /* LIFF 授權綁定 */
+  async function initLiffAuth(){
+    if(typeof liff === 'undefined') return;
+    try{
+      await liff.init({ liffId: LIFF_ID });
+      if(liff.isLoggedIn()){
+        var profile = await liff.getProfile();
+        buyerLineUid = profile.userId;
+        buyerLineName = profile.displayName;
+        var lineInput = document.getElementById('buyerLineName');
+        if(lineInput) lineInput.value = buyerLineName;
+        var badge = document.getElementById('line-auth-badge');
+        var btnText = document.getElementById('line-auth-btn-text');
+        if(badge){ badge.classList.add('ok'); badge.textContent = '已連動 LINE'; }
+        if(btnText) btnText.textContent = '重新更新 LINE';
+      }
+    }catch(e){}
+  }
+
+  function handleRebindLineOwner(){
+    if(typeof liff === 'undefined'){
+      return Swal.fire('LINE SDK 未載入', '請確認網路連線或於手機開啟', 'warning');
+    }
+    if(!liff.isLoggedIn()){
+      liff.login({ redirectUri: window.location.href });
+    } else {
+      liff.getProfile().then(function(profile){
+        buyerLineUid = profile.userId;
+        buyerLineName = profile.displayName;
+        var lineInput = document.getElementById('buyerLineName');
+        if(lineInput) lineInput.value = buyerLineName;
+        var badge = document.getElementById('line-auth-badge');
+        if(badge){ badge.classList.add('ok'); badge.textContent = '已連動 LINE'; }
+        Swal.fire({ title: 'LINE 連動成功！', text: '已帶入暱稱：' + buyerLineName, icon: 'success', timer: 1400, showConfirmButton: false });
+      }).catch(function(err){
+        Swal.fire('連動失敗', String(err && err.message || err), 'error');
+      });
+    }
+  }
+
+  /* 表單驗證並建立租戶寫入 Supabase stores（自動區分訂閱制 vs 買斷版分頁） */
+  function submitAndPay(){
+    if(isSubmitting) return;
+    var storeName = document.getElementById('storeName').value.trim();
+    var slugVal = document.getElementById('order-slug').value.trim().toLowerCase();
+    var industryMode = document.querySelector('input[name="industryChoice"]:checked')?.value || 'beauty';
+    var buyerName = document.getElementById('buyerName').value.trim();
+    var buyerPhone = document.getElementById('buyerPhone').value.trim().replace(/[-\s]/g, '');
+    var buyerEmail = document.getElementById('buyerEmail').value.trim();
+
+    if(!storeName || !buyerName || !buyerPhone || !buyerEmail || !slugVal){
+      return Swal.fire('請填寫完整開通資料', '包含店家名稱、英文短網址代稱、負責人員姓名、手機與信箱', 'warning');
+    }
+    if(!/^[a-z0-9-]{3,30}$/.test(slugVal)){
+      return Swal.fire('短網址代稱格式不正確', '請使用 3～30 個小寫英文、數字或中線 -', 'warning');
+    }
+    if(!/^09\d{8}$/.test(buyerPhone)){
+      return Swal.fire('手機號碼格式不正確', '請輸入 10 碼手機號碼，例如 0912345678', 'warning');
+    }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)){
+      return Swal.fire('電子信箱格式不正確', '專屬後台資訊與發票會寄到這個信箱，請再確認一次', 'warning');
+    }
+
+    Swal.fire({
+      title: '【重要步驟】開通前請先加入官方 LINE',
+      html: `
+        <div style="text-align:left;font-size:13px;line-height:1.7;background:#FFF8F0;padding:14px;border-radius:14px;border:1px solid #E2D0B9">
+          <p style="font-weight:800;margin:0 0 6px;color:#5E3C23"><i class="fa-solid fa-triangle-exclamation"></i> 為確保付款完成後能即時接收：</p>
+          <ul style="margin:0 0 10px;padding-left:18px;color:#745A48">
+            <li>專屬後台入口與管理密碼</li>
+            <li>系統開通與版本維護通知</li>
+          </ul>
+          <a href="https://line.me/R/ti/p/@480kqjoj" target="_blank" style="display:block;text-align:center;padding:10px;background:#06C755;color:#fff;font-weight:800;border-radius:10px;text-decoration:none">
+            <i class="fa-brands fa-line"></i> 步驟 1：立即加入 Sibyl 官方 LINE
+          </a>
+        </div>
+      `,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: '步驟 2：我已加入，前往付款',
+      cancelButtonText: '稍後再辦'
+    }).then(function(r){
+      if(r.isConfirmed){
+        executeStoreCreationAndRedirect(storeName, slugVal, selectedPlanKey, industryMode, buyerName, buyerPhone, buyerEmail);
+      }
+    });
+  }
+
+  async function executeStoreCreationAndRedirect(storeName, slug, planKey, industryMode, buyerName, buyerPhone, buyerEmail){
+    if(isSubmitting) return;
+    isSubmitting = true;
+    var submitBtn = document.getElementById('submitOrderBtn');
+    if(submitBtn) submitBtn.disabled = true;
+
+    var planInfo = PLAN_DATA[planKey] || PLAN_DATA.monthly;
+    var lineNameVal = document.getElementById('buyerLineName')?.value.trim() || '';
+
+    Swal.fire({ title: '正在建立專屬系統帳號並同步總管中心...', allowOutsideClick: false, didOpen: function(){ Swal.showLoading(); } });
+
+    try{
+      var storeId = crypto.randomUUID();
+      var adminToken = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map(function(b){ return b.toString(16).padStart(2, '0'); }).join('');
+
+      var storePayload = {
+        id: storeId,
+        slug: slug,
+        store_name: storeName,
+        admin_token: adminToken,
+        industry_type: industryMode,
+        plan_type: planInfo.planType,
+        plan_name: planInfo.planTitle,
+        plan_status: 'pending',
+        expires_at: null,
+        owner_email: buyerEmail,
+        owner_phone: buyerPhone,
+        owner_line_name: lineNameVal,
+        owner_line_uid: buyerLineUid || null,
+        admin_pin: '8888'
+      };
+
+      if(planInfo.planType === 'lifetime'){
+        storePayload.allowed_modules = planInfo.modules;
+      }
+
+      var storeRes = await fetch(SUPABASE_URL + "/rest/v1/stores", {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+          "Content-Type": "application/json",
+          "Prefer": "return=representation"
+        },
+        body: JSON.stringify(storePayload)
+      });
+
+      if(!storeRes.ok){
+        throw new Error(storeRes.status === 409
+          ? "這個英文短網址代稱已被其他店家使用，請換一個代稱！"
+          : "系統暫時忙碌或連線逾時，請稍後再試；若持續發生，請到官方 LINE 告知。");
+      }
+
+      await fetch(SUPABASE_URL + "/rest/v1/store_settings", {
+        method: "POST",
+        headers: {
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          store_id: storeId,
+          display_title: storeName,
+          display_subtitle: industryMode === 'beauty' ? "專業美業線上預約" : "專業寵物沙龍與安親度假",
+          industry_mode: industryMode,
+          theme_color: 'latte',
+          enable_logo: true,
+          enable_email_copy: true,
+          enable_audit_booking: true,
+          enable_deposit: true,
+          deposit_mode: "all",
+          deposit_amount: 500,
+          deposit_info: "請於預約後 24 小時內完成匯款\n銀行代號：808 (玉山)\n帳號：1234-5678-9012",
+          enable_staff_select: true,
+          enable_multi_staff_schedule: true,
+          enable_carousel: true,
+          promo_imgs: ["https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=600&q=80"],
+          shift_start_time: "09:00",
+          shift_end_time: "19:00",
+          shift_interval: 30,
+          booking_buffer_hours: 1
+        })
+      }).catch(function(){});
+
+      window.location.href = planInfo.url;
+    }catch(e){
+      isSubmitting = false;
+      if(submitBtn) submitBtn.disabled = false;
+      Swal.fire('建立店家失敗', e.message, 'error');
+    }
+  }
+
+  /* 卡片滑鼠光暈感應 */
+  function initCardGlow(){
+    var cards = document.querySelectorAll('.card');
+    for(var i=0;i<cards.length;i++){
+      (function(card){
+        card.addEventListener('pointermove', function(e){
+          var rect = card.getBoundingClientRect();
+          card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+          card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+        });
+      })(cards[i]);
+    }
+  }
+
   function bind(){
     var buttons = document.querySelectorAll('[data-ver-btn]');
     for(var k=0;k<buttons.length;k++){
       (function(btn){
-        btn.addEventListener('click', function(){ setVer(btn.getAttribute('data-ver-btn')); });
+        btn.addEventListener('click', function(){
+          var ver = btn.getAttribute('data-ver-btn');
+          setVer(ver);
+          showToast(ver === 'pet' ? '已切換為：寵美版報價' : '已切換為：美業版報價');
+        });
       })(buttons[k]);
     }
-    // 預設美業版
+
+    var planBtns = document.querySelectorAll('[data-plan-key]');
+    for(var m=0;m<planBtns.length;m++){
+      (function(pbtn){
+        pbtn.addEventListener('click', function(){
+          selectPlan(pbtn.getAttribute('data-plan-key'));
+        });
+      })(planBtns[m]);
+    }
+
+    var indRadios = document.querySelectorAll('input[name="industryChoice"]');
+    for(var r=0;r<indRadios.length;r++){
+      (function(rad){
+        rad.addEventListener('change', function(){ syncIndustryRadioUI(rad.value); });
+      })(indRadios[r]);
+    }
+
+    var rngYears = document.getElementById('rng-years');
+    var rngOther = document.getElementById('rng-other-fee');
+    if(rngYears) rngYears.addEventListener('input', updateRoiCalc);
+    if(rngOther) rngOther.addEventListener('input', updateRoiCalc);
+
+    var addonRows = document.querySelectorAll('.addon-row');
+    for(var a=0;a<addonRows.length;a++){
+      (function(row){
+        function toggleRow(){
+          var isChecked = row.getAttribute('aria-checked') === 'true';
+          row.setAttribute('aria-checked', String(!isChecked));
+          row.classList.toggle('checked', !isChecked);
+          updateAddonCalc();
+        }
+        row.addEventListener('click', toggleRow);
+        row.addEventListener('keydown', function(e){
+          if(e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); toggleRow(); }
+        });
+      })(addonRows[a]);
+    }
+
+    var copyBtn = document.getElementById('copyAddonsBtn');
+    if(copyBtn) copyBtn.addEventListener('click', copyAddonsToLine);
+
+    var lineBindBtn = document.getElementById('lineBindBtn');
+    if(lineBindBtn) lineBindBtn.addEventListener('click', handleRebindLineOwner);
+
+    var submitOrderBtn = document.getElementById('submitOrderBtn');
+    if(submitOrderBtn) submitOrderBtn.addEventListener('click', submitAndPay);
+
+    /* 進場動畫與導覽高亮 */
+    if('IntersectionObserver' in window){
+      var revObs = new IntersectionObserver(function(entries){
+        entries.forEach(function(entry){
+          if(entry.isIntersecting){
+            entry.target.classList.add('visible');
+            revObs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      document.querySelectorAll('.reveal').forEach(function(el){ revObs.observe(el); });
+
+      var navChips = document.querySelectorAll('[data-nav]');
+      var navLinksWrap = document.getElementById('navLinks');
+      var navObs = new IntersectionObserver(function(entries){
+        entries.forEach(function(entry){
+          if(entry.isIntersecting){
+            var id = entry.target.id;
+            navChips.forEach(function(c){
+              var on = c.getAttribute('data-nav') === id;
+              c.classList.toggle('active', on);
+              if(on && navLinksWrap){
+                navLinksWrap.scrollTo({ left: Math.max(0, c.offsetLeft - navLinksWrap.clientWidth / 2 + c.offsetWidth / 2), behavior: 'smooth' });
+              }
+            });
+          }
+        });
+      }, { rootMargin: '-25% 0px -60% 0px' });
+      navChips.forEach(function(c){
+        var sec = document.getElementById(c.getAttribute('data-nav'));
+        if(sec) navObs.observe(sec);
+      });
+
+      var mobileBar = document.getElementById('mobileStickyBar');
+      var payGuide = document.getElementById('pay-guide');
+      if(mobileBar && payGuide){
+        new IntersectionObserver(function(entries){
+          entries.forEach(function(e){
+            mobileBar.classList.toggle('hidden-bar', e.isIntersecting);
+          });
+        }, { threshold: 0.08 }).observe(payGuide);
+      }
+    } else {
+      document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('visible'); });
+    }
+
+    var topFab = document.getElementById('topFab');
+    var progBar = document.getElementById('scrollProgress');
+    window.addEventListener('scroll', function(){
+      var scrollTop = window.scrollY || document.documentElement.scrollTop;
+      var docHeight = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      if(progBar && docHeight > 0){
+        progBar.style.width = Math.min(100, Math.round((scrollTop / docHeight) * 100)) + '%';
+      }
+      if(topFab) topFab.classList.toggle('show', scrollTop > 360);
+    }, { passive: true });
+
+    if(topFab){
+      topFab.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    }
+
+    initCardGlow();
+    initLiffAuth();
     setVer('beauty');
+    selectPlan('monthly');
+    updateRoiCalc();
+    updateAddonCalc();
   }
+
   if(document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', bind);
   } else {
