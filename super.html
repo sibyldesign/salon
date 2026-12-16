@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Sibyl SaaS 租戶營運總控中心-金融安全級</title>
+  <title>Sibyl SaaS 租戶營運總控中心 - 金融安全級</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -119,6 +119,7 @@
     <!-- 分頁 1：全租戶名冊 (訂閱制) -->
     <div id="super-page-stores" class="space-y-4">
       <div id="pending-activation-container"></div>
+      <div id="billing-zone"></div>
       <div id="expiring-alert-container"></div>
 
       <div class="flex items-center justify-between">
@@ -688,6 +689,7 @@
 
         renderExpiringAlertZone();
         renderPendingActivationZone();
+        loadBillingRecords();
         currentPage = 1;
         renderStores();
         renderLifetimeStores();
@@ -852,7 +854,7 @@
                 </div>
               </div>
 
-              <div><b>後台密碼：</b><span class="text-gray-500">已加密</span> <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-blue-600 underline text-[10px] ml-1">重設</button></div>
+              <div><b>後台密碼：</b><button type="button" onclick="viewStorePin('${s.id}')" class="text-emerald-700 underline text-[10px] font-bold">查看</button> <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-blue-600 underline text-[10px] ml-1">重設</button></div>
               <div><b>建立時間：</b>${s.created_at ? s.created_at.replace('T', ' ').substring(0, 16) : '未知'}</div>
             </div>
 
@@ -869,7 +871,7 @@
                 </button>
               </div>
               <div class="flex gap-1.5 flex-wrap items-center">
-                <a href="${adminUrl}" target="_blank" class="px-3 py-1.5 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl font-bold transition">後台</a>
+                <button type="button" onclick="enterStoreAdmin('${s.id}')" class="px-3 py-1.5 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl font-bold transition">進入後台</button>
                 <a href="${prettyUrl}" target="_blank" class="px-3 py-1.5 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl font-bold transition">前台</a>
                 ${lockBtnHtml}
                 <button type="button" onclick="manualActivateStore('${s.id}', 30)" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold shadow-xs transition">+30天</button>
@@ -941,7 +943,9 @@
 
         let lifeStatusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">正常運行中</span>`;
         if (isLocked) lifeStatusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 animate-pulse">已鎖定 (前後台封鎖)</span>`;
-        if (isPending) lifeStatusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 animate-pulse">待對帳開通 (未付款)</span>`;
+        if (isPending) lifeStatusBadge = s.paid_at
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">💳 已收到付款通知・待開通</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 animate-pulse">待對帳開通</span>`;
 
         const activateLifeBtnHtml = isPending
           ? `<button type="button" onclick="activateLifetimeStore('${s.id}')" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-xs transition flex items-center gap-1">
@@ -1014,14 +1018,14 @@
               </div>
 
               <div class="flex items-center justify-between">
-                <div><b>後台 PIN：</b><span class="text-gray-500">已加密</span></div>
+                <div><b>後台 PIN：</b><button type="button" onclick="viewStorePin('${s.id}')" class="text-emerald-700 underline text-[10px] font-bold">查看</button></div>
                 <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-purple-700 underline text-[10px]">重設</button>
               </div>
             </div>
 
             <div class="flex flex-wrap justify-between items-center pt-1 border-t border-purple-100 gap-2">
               <div class="flex gap-1.5">
-                <a href="${adminUrl}" target="_blank" class="px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl font-bold transition">進入後台</a>
+                <button type="button" onclick="enterStoreAdmin('${s.id}')" class="px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl font-bold transition">進入後台</button>
                 <a href="${prettyUrl}" target="_blank" class="px-3 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl font-bold transition">檢視前台</a>
               </div>
               <div class="flex gap-1.5 flex-wrap">
@@ -1942,12 +1946,12 @@
         title: `重設【${escapeHtmlSafe(brandName)}】PIN 碼`,
         input: 'text',
         inputValue: randomPin(6),
-        inputLabel: '新的 4～20 位英文或數字 PIN（用戶下次登入需自行修改）',
+        inputLabel: '新的 4～8 位數字 PIN（用戶下次登入需自行修改）',
         showCancelButton: true,
         confirmButtonText: '確定更新',
         confirmButtonColor: '#8C7355',
         cancelButtonText: '取消',
-        inputValidator: v => (/^[A-Za-z0-9]{4,20}$/.test((v || '').trim()) ? undefined : 'PIN 需為 4～20 位英文或數字')
+        inputValidator: v => (/^\d{4,8}$/.test((v || '').trim()) ? undefined : 'PIN 需為 4～8 位數字')
       });
       if (newPin) {
         Swal.showLoading();
@@ -2027,14 +2031,177 @@
         </div>`;
     }
 
+    const PLAN_KEY_NAMES = { monthly: '月繳體驗方案', yearly: '年度旗艦方案', beauty_std: '美業標準買斷版', beauty_flg: '美業全配買斷版', pet_std: '寵美標準買斷版', pet_flg: '寵美全配買斷版' };
+
+    // 查看首次登入密碼（業主改成自己的密碼後只能重設）
+    async function viewStorePin(id) {
+      const s = allStores.find(x => x.id === id) || {};
+      try {
+        const r = await superRpc('super_store_access', { p_store_id: id });
+        if (r && r.initial_pin) {
+          Swal.fire({ title: `【${escapeHtmlSafe(s.store_name || '')}】首次登入密碼`,
+            html: `<div class="font-mono text-2xl font-black tracking-widest select-all my-2">${escapeHtmlSafe(r.initial_pin)}</div>
+                   <p class="text-xs text-gray-500">業主第一次登入後會被要求改成自己的密碼，改完這組就失效。<br>你自己要進後台設定，請直接按「進入後台」，不會動到業主密碼。</p>`,
+            showDenyButton: true, denyButtonText: '進入後台', confirmButtonText: '關閉', denyButtonColor: '#6B21A8', confirmButtonColor: '#8C7355'
+          }).then(x => { if (x.isDenied) enterStoreAdmin(id); });
+        } else {
+          Swal.fire({ title: '業主已改成自己的密碼', icon: 'info',
+            html: `<p class="text-sm">為了安全，業主自訂的密碼不會保存明碼，總管也看不到。</p>
+                   <p class="text-xs text-gray-500 mt-2">要進後台設定請按「進入後台」；業主忘記密碼請按「重設」。</p>`,
+            showDenyButton: true, denyButtonText: '進入後台', confirmButtonText: '關閉', denyButtonColor: '#6B21A8', confirmButtonColor: '#8C7355'
+          }).then(x => { if (x.isDenied) enterStoreAdmin(id); });
+        }
+      } catch (e) { Swal.fire('讀取失敗', e.message, 'error'); }
+    }
+
+    // 一鍵進入某店後台（總管代管 2 小時，不需要業主密碼、也不會被要求改密碼）
+    async function enterStoreAdmin(id) {
+      const s = allStores.find(x => x.id === id);
+      const win = window.open('about:blank', '_blank');
+      try {
+        const r = await superRpc('super_enter_store', { p_store_id: id });
+        if (!r || !r.success) throw new Error((r && r.message) || '無法建立登入');
+        try { localStorage.setItem(`sibyl_admin_session_${id}`, r.token); } catch (e) {}
+        const url = `https://salon.heysibyl.com/admin.html?token=${encodeURIComponent((s && s.admin_token) || id)}`;
+        if (win) win.location.href = url; else window.location.href = url;
+      } catch (e) {
+        if (win) win.close();
+        Swal.fire('無法進入後台', e.message, 'error');
+      }
+    }
+
+    // 方案變更：確認入帳並套用 / 退回
+    async function applyPlanChange(id, approve) {
+      const s = allStores.find(x => x.id === id) || {};
+      const target = PLAN_KEY_NAMES[s.pending_change_plan] || s.pending_change_plan;
+      const c = await Swal.fire({
+        title: approve ? `確認【${escapeHtmlSafe(s.store_name)}】已付款？` : `退回【${escapeHtmlSafe(s.store_name)}】的申請？`,
+        html: approve
+          ? `<p class="text-sm">將變更為 <b>${escapeHtmlSafe(target)}</b>（NT$ ${Number(s.pending_change_amount || 0).toLocaleString()}），並寄信通知業主。</p>` +
+            (s.billing_cycle === 'monthly' ? '<p class="text-xs text-amber-700 mt-2 font-bold">⚠️ 這家店目前是月繳：變更後請到 PAYUNi 後台停止它的定期定額扣款，避免下個月 10 日又扣款。</p>' : '')
+          : '<p class="text-sm">申請會被清除，方案維持不變。</p>',
+        icon: 'question', showCancelButton: true, confirmButtonText: approve ? '確認變更' : '退回', cancelButtonText: '取消', confirmButtonColor: approve ? '#0369A1' : '#9CA3AF'
+      });
+      if (!c.isConfirmed) return;
+      try {
+        const r = await superRpc('super_apply_plan_change', { p_store_id: id, p_approve: approve });
+        if (!r || !r.success) throw new Error((r && r.message) || '處理失敗');
+        if (approve) fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saPlanChanged', targetStoreId: id, wasMonthly: !!r.was_monthly }) }).catch(() => {});
+        Swal.fire(approve ? '方案已變更' : '已退回', approve ? (r.was_monthly ? '別忘了到 PAYUNi 停止這家店的月繳扣款。' : '') : '', 'success');
+        loadStores();
+      } catch (e) { Swal.fire('處理失敗', e.message, 'error'); }
+    }
+
+    // ========================================================
+    // 收款與發票核對：每筆下單 / 升級 / 續扣一列，填發票號碼即標記已開立
+    // ========================================================
+    let billingRows = [];
+    let billingFilter = 'todo';
+    const BILL_KIND = { new: '新訂單', upgrade: '方案變更', renewal: '續扣' };
+    function invoiceSummary(r) {
+      if (r.invoice_type === 'company') return `公司｜統編 <b class="font-mono">${escapeHtmlSafe(r.tax_id)}</b>｜${escapeHtmlSafe(r.company_title)}`;
+      if (r.invoice_type === 'donate') return `捐贈｜愛心碼 <b class="font-mono">${escapeHtmlSafe(r.donate_code)}</b>`;
+      if (r.carrier_type === 'mobile') return `個人｜手機條碼 <b class="font-mono select-all">${escapeHtmlSafe(r.carrier)}</b>`;
+      if (r.carrier_type === 'cert') return `個人｜自然人憑證 <b class="font-mono select-all">${escapeHtmlSafe(r.carrier)}</b>`;
+      return '個人｜寄 Email';
+    }
+    async function loadBillingRecords() {
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/billing_records?order=created_at.desc&limit=500`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } });
+        billingRows = res.ok ? await res.json() : [];
+      } catch (e) { billingRows = []; }
+      renderBillingZone();
+    }
+    function setBillingFilter(f) { billingFilter = f; renderBillingZone(); }
+    function renderBillingZone() {
+      const box = document.getElementById('billing-zone');
+      if (!box) return;
+      const fmtD = d => d ? new Date(d).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+      const todo = billingRows.filter(r => r.status === 'paid' && !r.invoice_no);
+      const list = billingFilter === 'todo' ? todo : billingFilter === 'pending' ? billingRows.filter(r => r.status === 'pending') : billingRows;
+      const tab = (k, label, n) => `<button type="button" onclick="setBillingFilter('${k}')" class="px-3 py-1 rounded-full text-[11px] font-bold ${billingFilter === k ? 'bg-brand-800 text-white' : 'bg-white border border-brand-200 text-brand-700'}">${label}${n != null ? ` (${n})` : ''}</button>`;
+      box.innerHTML = `
+        <details class="bg-white border border-brand-200 rounded-3xl p-4 text-xs" ${todo.length ? 'open' : ''}>
+          <summary class="font-bold text-brand-900 cursor-pointer flex items-center gap-1.5">
+            <i class="fa-solid fa-file-invoice-dollar text-brand-600"></i> 收款與發票核對
+            ${todo.length ? `<span class="ml-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">待開立 ${todo.length}</span>` : ''}
+          </summary>
+          <div class="flex flex-wrap gap-1.5 items-center mt-3 mb-2">
+            ${tab('todo', '已付款・待開立', todo.length)}${tab('pending', '待付款', billingRows.filter(r => r.status === 'pending').length)}${tab('all', '全部')}
+            <button type="button" onclick="exportBillingCsv()" class="ml-auto px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 border border-emerald-300 text-emerald-800"><i class="fa-solid fa-download"></i> 匯出 CSV</button>
+          </div>
+          <div class="divide-y divide-brand-100">
+            ${list.length === 0 ? '<p class="py-3 text-brand-400">沒有資料</p>' : list.map(r => `
+              <div class="py-2.5 flex flex-col md:flex-row md:items-center gap-2 md:justify-between">
+                <div class="space-y-0.5">
+                  <div><b>${escapeHtmlSafe(r.store_name || '(已刪除)')}</b>
+                    <span class="ml-1 px-1.5 py-0.5 rounded bg-brand-50 border border-brand-200 text-[10px]">${BILL_KIND[r.kind] || r.kind}</span>
+                    <span class="ml-1">${escapeHtmlSafe(r.plan_name || '')}</span>
+                    <b class="ml-1 font-mono">NT$ ${Number(r.amount || 0).toLocaleString()}</b>${r.credit ? `<span class="text-emerald-700">（折抵 ${Number(r.credit).toLocaleString()}）</span>` : ''}
+                    ${r.status === 'paid' ? '<span class="ml-1 text-emerald-700 font-bold">已付款</span>' : r.status === 'cancelled' ? '<span class="ml-1 text-gray-400">已取消</span>' : '<span class="ml-1 text-amber-700 font-bold">待付款</span>'}
+                  </div>
+                  <div class="text-gray-500">下單 ${fmtD(r.created_at)}・付款 ${fmtD(r.paid_at)}${r.payuni_trade_no ? `・PAYUNi ${escapeHtmlSafe(r.payuni_trade_no)}` : ''}</div>
+                  <div class="text-gray-600">${invoiceSummary(r)}・${escapeHtmlSafe(r.buyer_name || '')} ${escapeHtmlSafe(r.buyer_email || '')}${r.terms_agreed_at ? `・<span title="勾選我已了解扣款規則">✔ 扣款規則 ${fmtD(r.terms_agreed_at)}</span>` : ''}</div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <input id="inv-no-${r.id}" value="${escapeHtmlSafe(r.invoice_no || '')}" placeholder="發票號碼" maxlength="12" class="w-28 px-2 py-1 border border-brand-200 rounded-lg font-mono uppercase">
+                  <button type="button" onclick="saveInvoiceNo('${r.id}')" class="px-2.5 py-1 rounded-lg font-bold ${r.invoice_no ? 'bg-gray-100 text-gray-600' : 'bg-brand-700 text-white'}">${r.invoice_no ? '更新' : '已開立'}</button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </details>`;
+    }
+    async function saveInvoiceNo(id) {
+      const v = (document.getElementById('inv-no-' + id)?.value || '').trim();
+      try {
+        const r = await superRpc('super_mark_invoice', { p_record_id: id, p_invoice_no: v });
+        if (!r || !r.success) throw new Error('找不到這筆紀錄');
+        const row = billingRows.find(x => x.id === id);
+        if (row) { row.invoice_no = v ? v.toUpperCase() : null; row.invoice_issued_at = v ? new Date().toISOString() : null; }
+        renderBillingZone();
+      } catch (e) { Swal.fire('儲存失敗', e.message, 'error'); }
+    }
+    function exportBillingCsv() {
+      const head = ['下單時間', '付款時間', '店家', '類型', '方案', '金額', '折抵', '狀態', '發票類型', '載具類型', '載具/統編/愛心碼', '公司抬頭', '買方', 'Email', '手機', 'PAYUNi 交易', '發票號碼', '勾選扣款規則時間'];
+      const t = d => d ? new Date(d).toLocaleString('zh-TW', { hour12: false }) : '';
+      const rows = billingRows.map(r => [t(r.created_at), t(r.paid_at), r.store_name, BILL_KIND[r.kind] || r.kind, r.plan_name, r.amount, r.credit, r.status,
+        { personal: '個人', company: '公司', donate: '捐贈' }[r.invoice_type] || r.invoice_type, { email: 'Email', mobile: '手機條碼', cert: '自然人憑證' }[r.carrier_type] || '',
+        r.carrier || r.tax_id || r.donate_code || '', r.company_title || '', r.buyer_name, r.buyer_email, r.buyer_phone, r.payuni_trade_no, r.invoice_no, t(r.terms_agreed_at)]);
+      const csv = '﻿' + [head, ...rows].map(a => a.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      a.download = `Sibyl收款發票_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
     function escapeHtmlSafe(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
     function renderPendingActivationZone() {
       const box = document.getElementById('pending-activation-container');
       if (!box) return;
       const pendingStores = allStores.filter(s => s.plan_status === 'pending' && !isLifetimeStore(s));
-      if (pendingStores.length === 0) { box.innerHTML = ''; return; }
-      box.innerHTML = `
+      const changeStores = allStores.filter(s => s.pending_change_plan);
+      const changeHtml = changeStores.length === 0 ? '' : `
+        <div class="bg-sky-50 border border-sky-300 p-4 rounded-3xl space-y-2 mb-4 text-xs">
+          <div class="font-bold text-sky-950 flex items-center gap-1.5"><i class="fa-solid fa-arrow-up-right-dots text-sky-600"></i> 方案變更待對帳 (共 ${changeStores.length} 間)</div>
+          <div class="divide-y divide-sky-200/60">
+            ${changeStores.map(s => `
+              <div class="py-2.5 flex justify-between items-center gap-2">
+                <div>
+                  <b>${escapeHtmlSafe(s.store_name)}</b>
+                  <span class="ml-1 text-gray-600">${escapeHtmlSafe(s.plan_name || '')} → <b class="text-sky-800">${escapeHtmlSafe(PLAN_KEY_NAMES[s.pending_change_plan] || s.pending_change_plan)}</b></span>
+                  ${s.paid_at && s.pending_change_at && new Date(s.paid_at) > new Date(s.pending_change_at) ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">💳 已收到付款通知</span>' : ''}
+                  <div class="text-gray-500 mt-0.5">應付 NT$ ${Number(s.pending_change_amount || 0).toLocaleString()}${s.pending_change_credit ? `（已折抵 NT$ ${Number(s.pending_change_credit).toLocaleString()}）` : ''}・申請 ${s.pending_change_at ? new Date(s.pending_change_at).toLocaleString('zh-TW', { hour12: false }) : ''}${s.billing_cycle === 'monthly' ? '・<b class="text-amber-700">目前月繳</b>' : ''}</div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" onclick="applyPlanChange('${s.id}', true)" class="px-3 py-1 bg-sky-700 text-white rounded-xl font-bold text-[11px]">確認入帳並變更</button>
+                  <button type="button" onclick="applyPlanChange('${s.id}', false)" class="px-2 py-1 bg-white border border-sky-300 text-sky-800 rounded-xl font-bold text-[11px]">退回</button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>`;
+      if (pendingStores.length === 0) { box.innerHTML = changeHtml; return; }
+      box.innerHTML = changeHtml + `
         <div class="bg-amber-50 border border-amber-300 p-4 rounded-3xl space-y-2 mb-4 text-xs">
           <div class="flex justify-between items-center font-bold text-amber-950">
             <span class="flex items-center gap-1.5"><i class="fa-solid fa-bell text-amber-600 animate-bounce"></i> 訂閱下單待對帳名單 (共 ${pendingStores.length} 間)</span>
@@ -2045,7 +2212,9 @@
                 <div>
                   <b>${escapeHtmlSafe(s.store_name)}</b>
                   <span class="ml-1 px-2 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold">${escapeHtmlSafe(s.plan_name || '')}</span>
+                  ${s.paid_at ? '<span class="ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">💳 已收到付款通知</span>' : ''}
                   <div class="text-gray-500 mt-0.5">${escapeHtmlSafe(s.owner_email || '無信箱')}・${escapeHtmlSafe(s.owner_phone || '')}・下單 ${s.created_at ? new Date(s.created_at).toLocaleString('zh-TW', { hour12: false }) : ''}</div>
+                  ${s.invoice_info ? `<div class="text-gray-500">🧾 ${invoiceSummary({ invoice_type: s.invoice_info.type, carrier_type: s.invoice_info.carrier_type, carrier: s.invoice_info.carrier, tax_id: s.invoice_info.tax_id, company_title: s.invoice_info.company_title, donate_code: s.invoice_info.donate_code })}</div>` : ''}
                 </div>
                 <button type="button" onclick="manualActivateStore('${s.id}', ${s.billing_cycle === 'monthly' ? 30 : 365})" class="px-3 py-1 bg-[#8C7355] text-white rounded-xl font-bold text-[11px] shrink-0">確認入帳開通</button>
               </div>
