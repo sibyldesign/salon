@@ -796,6 +796,9 @@
         if (isActive) statusBadge = '<span class="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">已開通 (運行中)</span>';
         if (isLocked) statusBadge = '<span class="px-2.5 py-0.5 bg-rose-100 text-rose-800 rounded-full text-[10px] font-bold animate-pulse">已鎖定 (前後台封鎖)</span>';
         if (isExpired) statusBadge = '<span class="px-2.5 py-0.5 bg-gray-200 text-gray-800 rounded-full text-[10px] font-bold">已過期停權</span>';
+        const exState = expiryState(s);
+        if (exState === 'expired' && !isExpired && !isLocked) statusBadge = `<span class="px-2.5 py-0.5 bg-gray-200 text-gray-800 rounded-full text-[10px] font-bold">已到期 ${s.expires_at.split('T')[0]}</span>`;
+        if (exState === 'soon' && isActive) statusBadge += ` <span class="px-2.5 py-0.5 bg-rose-100 text-rose-800 rounded-full text-[10px] font-bold">即將到期 ${s.expires_at.split('T')[0]}</span>`;
 
         const adminToken = s.admin_token || s.id;
         const adminUrl = `https://salon.heysibyl.com/admin.html?token=${adminToken}`;
@@ -2022,28 +2025,56 @@
       navigator.clipboard.writeText(txt).then(() => { Swal.fire({ title: 'Email 催繳文案已複製！', icon: 'success', timer: 1500, showConfirmButton: false }); });
     }
 
+    // 到期提醒：按 ✕ 關閉後記在這台電腦（綁到期日：續約後又快到期會重新提醒）
+    const EXPIRY_DISMISS_KEY = 'sibyl_expiry_dismissed';
+    function getExpiryDismissed() { try { return JSON.parse(localStorage.getItem(EXPIRY_DISMISS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+    function setExpiryDismissed(m) { try { localStorage.setItem(EXPIRY_DISMISS_KEY, JSON.stringify(m)); } catch (e) {} }
+    function dismissExpiring(ids) {
+      const m = getExpiryDismissed();
+      ids.forEach(id => { const s = allStores.find(x => x.id === id); if (s) m[id] = s.expires_at || ''; });
+      setExpiryDismissed(m); renderExpiringAlertZone();
+    }
+    function restoreExpiring() { setExpiryDismissed({}); renderExpiringAlertZone(); }
+    function expiryState(s) {
+      if (!s || !s.expires_at || isLifetimeStore(s)) return '';
+      const t = new Date(s.expires_at).getTime(), now = Date.now();
+      if (t < now) return 'expired';
+      if (t <= now + 7 * 86400000) return 'soon';
+      return '';
+    }
     function renderExpiringAlertZone() {
       const alertBox = document.getElementById('expiring-alert-container');
       if (!alertBox) return;
-      const now = new Date();
-      const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-      const expiringList = allStores.filter(s => {
-        if (!s.expires_at || isLifetimeStore(s)) return false;
-        return new Date(s.expires_at) <= sevenDaysLater;
-      });
-      if (expiringList.length === 0) { alertBox.innerHTML = ''; return; }
+      const dismissed = getExpiryDismissed();
+      const all = allStores.filter(s => expiryState(s));
+      const hidden = all.filter(s => dismissed[s.id] !== undefined && dismissed[s.id] === (s.expires_at || ''));
+      const expiringList = all.filter(s => !hidden.includes(s));
+      if (expiringList.length === 0) {
+        alertBox.innerHTML = hidden.length
+          ? `<div class="text-right text-[11px] mb-2"><button type="button" onclick="restoreExpiring()" class="text-rose-700 underline">顯示已關閉的到期提醒（${hidden.length} 家）</button></div>`
+          : '';
+        return;
+      }
+      const ids = JSON.stringify(expiringList.map(s => s.id)).replace(/"/g, '&quot;');
       alertBox.innerHTML = `
         <div class="bg-rose-50 border border-rose-200 p-4 rounded-3xl space-y-2 mb-4 text-xs">
-          <div class="flex justify-between items-center font-bold text-rose-950">
-            <span class="flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> 訂閱即將到期 / 欠費通知名單 (7 天內)</span>
-            <span class="px-2.5 py-0.5 bg-rose-200 text-rose-900 rounded-full text-[10px] font-black">${expiringList.length} 家需關注</span>
-            <button type="button" onclick="document.getElementById('expiring-alert-container').innerHTML=''" class="ml-2 w-6 h-6 flex items-center justify-center rounded-full bg-rose-200 hover:bg-rose-300 text-rose-800 text-xs font-bold transition" title="關閉此區塊（到期店家仍在下方名冊）">✕</button>
+          <div class="flex justify-between items-center font-bold text-rose-950 gap-2">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> 訂閱即將到期 / 已到期名單</span>
+            <span class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 bg-rose-200 text-rose-900 rounded-full text-[10px] font-black">${expiringList.length} 家需關注</span>
+              ${hidden.length ? `<button type="button" onclick="restoreExpiring()" class="text-[10px] text-rose-700 underline font-normal">已關閉 ${hidden.length} 家</button>` : ''}
+              <button type="button" onclick="dismissExpiring(${ids})" class="w-6 h-6 flex items-center justify-center rounded-full bg-rose-200 hover:bg-rose-300 text-rose-800 text-xs font-bold transition" title="全部關閉（店家仍在下方名冊，並標示到期狀態）">✕</button>
+            </span>
           </div>
           <div class="divide-y divide-rose-200/60">
             ${expiringList.map(s => `
-              <div class="py-2.5 flex justify-between items-center">
-                <div><b>${s.store_name}</b> <span class="text-rose-700 ml-2">到期日：${s.expires_at ? s.expires_at.split('T')[0] : '未知'}</span></div>
-                <button type="button" onclick="sendZeroCostEmailNotice('${s.id}')" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px]">發信催繳</button>
+              <div class="py-2.5 flex justify-between items-center gap-2">
+                <div><b>${escapeHtmlSafe(s.store_name)}</b>
+                  <span class="ml-2 ${expiryState(s) === 'expired' ? 'text-gray-600 font-bold' : 'text-rose-700'}">${expiryState(s) === 'expired' ? '已到期' : '即將到期'}：${s.expires_at ? s.expires_at.split('T')[0] : '未知'}</span></div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="sendZeroCostEmailNotice('${s.id}')" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px]">發信催繳</button>
+                  <button type="button" onclick="dismissExpiring(['${s.id}'])" class="w-6 h-6 rounded-full bg-white border border-rose-200 text-rose-700 text-[11px]" title="關閉這家的提醒">✕</button>
+                </div>
               </div>
             `).join('')}
           </div>
@@ -2116,12 +2147,18 @@
       const s = allStores.find(x => x.id === id) || {};
       const currentPlan = PLAN_KEY_NAMES[s.order_plan_key] || s.plan_name || '未知';
       const options = {};
-      const isPet = String(s.industry_mode || s.industry_type || 'beauty').startsWith('pet');
-      const allPlans = isPet
-        ? { yearly: '年度旗艦方案 NT$6,600', pet_basic: '寵美基本買斷版 NT$9,800', pet_std: '寵美標準買斷版 NT$14,800', pet_flg: '寵美全配買斷版 NT$20,800' }
-        : { yearly: '年度旗艦方案 NT$6,600', beauty_basic: '美業基本買斷版 NT$8,800', beauty_std: '美業標準買斷版 NT$13,800', beauty_flg: '美業全配買斷版 NT$19,800' };
-      for (const [k, v] of Object.entries(allPlans)) {
-        if (k !== s.order_plan_key) options[k] = v;
+      const ind = String(s.industry_type || s.industry_mode || 'beauty');
+      const isPet = ind.startsWith('pet');
+      const groups = {
+        '訂閱': { yearly: '年度旗艦方案 NT$6,600' },
+        '美業買斷': { beauty_basic: '美業基本買斷版 NT$8,800', beauty_std: '美業標準買斷版 NT$13,800', beauty_flg: '美業全配買斷版 NT$19,800' },
+        '寵美買斷': { pet_basic: '寵美基本買斷版 NT$9,800', pet_std: '寵美標準買斷版 NT$14,800', pet_flg: '寵美全配買斷版 NT$20,800' }
+      };
+      const order = isPet ? ['訂閱', '寵美買斷', '美業買斷'] : ['訂閱', '美業買斷', '寵美買斷'];
+      for (const g of order) {
+        const opts = {};
+        for (const [k, v] of Object.entries(groups[g])) if (k !== s.order_plan_key) opts[k] = v;
+        if (Object.keys(opts).length) options[g] = opts;
       }
       const { value: target } = await Swal.fire({
         title: `【${escapeHtmlSafe(s.store_name)}】方案變更`,
@@ -2132,6 +2169,12 @@
       });
       if (!target) return;
       const targetName = PLAN_KEY_NAMES[target] || target;
+      if ((target.startsWith('pet_') && !isPet) || (target.startsWith('beauty_') && isPet)) {
+        const w = await Swal.fire({ icon: 'warning', title: '產業不同，確定嗎？',
+          html: `<p class="text-sm">這家店目前是<b>${isPet ? '寵美' : '美業'}</b>，你選的是<b>${escapeHtmlSafe(targetName)}</b>。<br>方案會照選的變更，但營運模式不會自動切換，需要的話請到買斷區按「切換模式」。</p>`,
+          showCancelButton: true, confirmButtonText: '確定，繼續', cancelButtonText: '重新選' });
+        if (!w.isConfirmed) return;
+      }
       const c2 = await Swal.fire({
         title: '確認發起變更？',
         html: `<p class="text-sm"><b>${escapeHtmlSafe(s.store_name)}</b> 將從「${escapeHtmlSafe(currentPlan)}」變更為「<b>${escapeHtmlSafe(targetName)}</b>」</p>
