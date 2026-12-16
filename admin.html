@@ -1343,6 +1343,17 @@ body.nav-hidden footer {
         <button type="button" onclick="submitWish()" class="w-full py-3 bg-[#8C7355] hover:bg-[#7A6246] text-white font-bold rounded-2xl text-xs shadow-md transition">送出功能願望</button>
       </div>
 
+      <!-- 升級方案（月繳 → 年繳 / 買斷） -->
+      <div id="plan-change-card" class="bg-white p-5 rounded-3xl border border-sky-200 shadow-sm space-y-3">
+        <div class="text-xs font-bold text-brand-900 flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-up-right-dots text-sky-600"></i> 升級方案（改年繳或一次買斷）
+        </div>
+        <div id="plan-change-pending" class="hidden p-3.5 bg-sky-50 rounded-2xl border border-sky-200 text-xs text-sky-950 space-y-2"></div>
+        <div id="plan-change-credit-tip" class="hidden p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed"></div>
+        <div id="plan-change-options" class="space-y-2.5"></div>
+        <p class="text-[11px] text-brand-400 leading-relaxed">※ 月繳開通 90 天內升級買斷，已繳月費全額折抵（每期 NT$680，最多 2 期 NT$1,360）。送出申請後會前往 PAYUNi 付款，確認款項後 1 個工作天內完成變更並寄信通知；變更前系統照常使用。原本的月繳扣款會由我們停止，不會重複收費。</p>
+      </div>
+
       <!-- 選擇方案線上續費 -->
       <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-3">
         <div class="text-xs font-bold text-brand-900 flex items-center gap-1.5">
@@ -2164,7 +2175,7 @@ body.nav-hidden footer {
         <br><span class="text-[10.5px] text-gray-500 font-mono">（網址結構範例：https://您的網址/?store_id=您的門市ID#query）</span>
       </p>
       <div class="flex items-center gap-1.5">
-        <input type="text" id="lt-front-menu-query-url" readonly class="flex-1 p-2 rounded-xl border border-emerald-300 bg-white font-mono text-[11px] text-gray-700 outline-none select-all" value="https://salon.heysibyl.com/?store_id=2deb066f-98f2-4283-945b-6ae0d6a89acb#query">
+        <input type="text" id="lt-front-menu-query-url" readonly class="flex-1 p-2 rounded-xl border border-emerald-300 bg-white font-mono text-[11px] text-gray-700 outline-none select-all" value="">
         <button type="button" onclick="copyFrontMenuQueryUrl('lt-front-menu-query-url')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-2xs transition shrink-0 flex items-center gap-1">
           <i class="fa-regular fa-copy"></i> 複製連結
         </button>
@@ -2740,7 +2751,7 @@ body.nav-hidden footer {
         <br><span class="text-[10.5px] text-gray-500 font-mono">（網址結構範例：https://您的網址/?store_id=您的門市ID#query）</span>
       </p>
       <div class="flex items-center gap-1.5">
-        <input type="text" id="front-menu-query-url" readonly class="flex-1 p-2 rounded-xl border border-emerald-300 bg-white font-mono text-[11px] text-gray-700 outline-none select-all" value="https://salon.heysibyl.com/?store_id=2deb066f-98f2-4283-945b-6ae0d6a89acb#query">
+        <input type="text" id="front-menu-query-url" readonly class="flex-1 p-2 rounded-xl border border-emerald-300 bg-white font-mono text-[11px] text-gray-700 outline-none select-all" value="">
         <button type="button" onclick="copyFrontMenuQueryUrl('front-menu-query-url')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs shadow-2xs transition shrink-0 flex items-center gap-1">
           <i class="fa-regular fa-copy"></i> 複製連結
         </button>
@@ -4788,6 +4799,15 @@ async function fetchDataAndRender() {
     if (topBarTitleEl) {
       const realStoreName = sCfg.display_title || sInfo.store_name || "沙龍與店家";
       topBarTitleEl.innerHTML = `<i class="fa-solid fa-store text-brand-500"></i> ${realStoreName}管理系統`;
+    }
+
+    // 🔗 動態填入前台查詢連結（移除硬編碼 store_id）
+    if (CURRENT_STORE_ID) {
+      const queryUrl = `https://salon.heysibyl.com/?store_id=${CURRENT_STORE_ID}#query`;
+      ['lt-front-menu-query-url', 'front-menu-query-url'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = queryUrl;
+      });
     }
 
     // 2. 【公告拉取與廣播】
@@ -14348,7 +14368,8 @@ function renderSubscriptionUI() {
   const badgeEl = document.getElementById('sub-status-badge');
 
   if (nameEl) nameEl.innerText = store.plan_name || '美業與寵物雙模旗艦版';
-  if (expireEl) expireEl.innerText = store.expire_date ? store.expire_date.split('T')[0] : '2027-12-31';
+  if (expireEl) expireEl.innerText = store.plan_type === 'lifetime' ? '永久授權' : (store.expires_at ? String(store.expires_at).split('T')[0] : '—');
+  renderPlanChangeCard();
   if (badgeEl) {
     const isNormal = store.plan_status !== 'locked' && store.plan_status !== 'expired';
     badgeEl.innerText = isNormal ? '正常運行中' : '授權已中斷';
@@ -14371,6 +14392,165 @@ function submitWish() {
     confirmButtonColor: '#8C7355'
   });
   input.value = '';
+}
+
+// ========================================================
+// 升級方案：月繳 → 年繳 / 買斷（不用重新下單，短網址與資料都保留）
+// ========================================================
+const PAYUNI_PLAN_LINKS = {
+  yearly:     'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/9fMi15VUxEnLZDsKltvkC',
+  beauty_std: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/W8nUveHG9TVTGR26tpvRJ',
+  beauty_flg: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tHnV0jVyu4FSJFgY7LFP0',
+  pet_std:    'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/qzzUpgzvYbnLI9VvwzgoX',
+  pet_flg:    'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/fXWKmVlymb3BHnHMZkZVU'
+};
+// 月繳升級買斷的「折抵後金額」收款連結（PAYUNi 一頁收款）。
+// 1360 = 已繳 2 期；680 = 只繳 1 期。留空的組合會改成開官方 LINE，由客服傳付款連結。
+const PAYUNI_CREDIT_LINKS = {
+  beauty_std: { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/WDbNkh6Wd55RuLq25zBO5', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/FFHT8gVB4NetuYrR7PBQ4' },  // 12,440 / 13,120
+  beauty_flg: { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/zDOwWM5hnV4bQsuz3o8aU', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/RuWqUYTZyMBEbsEIgeu0C' },  // 18,440 / 19,120
+  pet_std:    { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/dVSUa8oneUF31yxxaS3Z5', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/Iy8uarskqZtgcuemqteR6' },  // 13,440 / 14,120
+  pet_flg:    { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tEvLRV1atTuP0PHxrVPlD', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/nTAwIg8egJBF5Mtoim169' }                                                                                       // 19,440 / 20,120
+};
+const PLAN_CHANGE_NAMES = { yearly: '年度旗艦方案', beauty_std: '美業標準買斷版', beauty_flg: '美業全配買斷版', pet_std: '寵美標準買斷版', pet_flg: '寵美全配買斷版' };
+let planChangeQuote = null;
+
+function planChangePayLink(key, credit) {
+  credit = Number(credit || 0);
+  if (credit > 0) return ((PAYUNI_CREDIT_LINKS[key] || {})[credit]) || '';
+  return PAYUNI_PLAN_LINKS[key] || '';
+}
+
+async function renderPlanChangeCard() {
+  const card = document.getElementById('plan-change-card');
+  if (!card) return;
+  const st = backendData.storeInfo || {};
+  if (st.plan_type === 'lifetime' || isStoreLifetime()) { card.style.display = 'none'; return; }
+  card.style.display = '';
+  try { planChangeQuote = await adminRpc('plan_change_quote'); } catch (e) { planChangeQuote = null; }
+  const q = planChangeQuote || { credit: 0, options: [] };
+  const fmt = n => 'NT$ ' + Number(n || 0).toLocaleString();
+  const notes = { yearly: '一次付清一年，比月繳省 NT$1,560', std: '儲值金、包卡、契約簽署、LINE 推播，永久使用', flg: '全部進階模組，永久使用' };
+
+  const tip = document.getElementById('plan-change-credit-tip');
+  if (tip) {
+    const until = q.credit_until ? new Date(q.credit_until) : null;
+    tip.classList.toggle('hidden', !(q.credit > 0));
+    tip.innerHTML = q.credit > 0
+      ? `🎁 <b>您已繳 ${Math.min(2, q.paid_periods)} 期月費，升級買斷可折抵 ${fmt(q.credit)}</b>（每期 NT$680，最多 2 期 NT$1,360）` +
+        (until ? `，優惠到 ${until.getFullYear()}/${until.getMonth() + 1}/${until.getDate()}。` : '。')
+      : '';
+  }
+  const box = document.getElementById('plan-change-options');
+  if (box) box.innerHTML = (q.options || []).filter(o => !(o.target === 'yearly' && q.billing_cycle === 'yearly')).map(o => `
+    <div class="p-3.5 bg-brand-50/80 rounded-2xl border border-brand-200 flex justify-between items-center gap-2 text-xs">
+      <div>
+        <div class="font-bold text-brand-900">${o.target === 'yearly' ? '改年繳：' : ''}${o.name}</div>
+        <div class="text-[11px] text-brand-500 mt-0.5">${notes[o.target] || ''}</div>
+        <div class="font-black text-sm mt-0.5 font-mono ${o.credit ? 'text-emerald-700' : 'text-brand-600'}">${o.credit ? `<s class="text-brand-300 font-normal">${fmt(o.price)}</s> ${fmt(o.amount)}` : fmt(o.price)}</div>
+      </div>
+      <button type="button" onclick="requestPlanChange('${o.target}')" class="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-bold shadow-xs transition shrink-0">申請升級</button>
+    </div>`).join('') || '<p class="text-[11px] text-brand-400">暫時無法讀取方案資訊，請重新整理頁面。</p>';
+
+  const pend = document.getElementById('plan-change-pending');
+  if (pend) {
+    if (st.pending_change_plan) {
+      const link = planChangePayLink(st.pending_change_plan, st.pending_change_credit);
+      pend.classList.remove('hidden');
+      pend.innerHTML = `<div class="font-bold">⏳ 已申請變更為「${PLAN_CHANGE_NAMES[st.pending_change_plan] || st.pending_change_plan}」，應付 ${fmt(st.pending_change_amount)}${st.pending_change_credit ? `（已折抵 ${fmt(st.pending_change_credit)}）` : ''}</div>
+        <div class="text-[11px] text-sky-800">付款完成後等待客服確認即可；變更完成會寄信通知您。</div>
+        <div class="flex gap-2 pt-1">
+          ${link ? `<button type="button" onclick="window.open('${link}','_blank')" class="px-3 py-1.5 bg-sky-700 text-white rounded-xl font-bold">前往付款</button>`
+                 : `<button type="button" onclick="openPlanChangeLine()" class="px-3 py-1.5 bg-[#06C755] text-white rounded-xl font-bold">LINE 取得付款連結</button>`}
+          <button type="button" onclick="cancelPlanChange()" class="px-3 py-1.5 bg-white border border-sky-300 text-sky-800 rounded-xl font-bold">取消申請</button>
+        </div>`;
+    } else {
+      pend.classList.add('hidden'); pend.innerHTML = '';
+    }
+  }
+}
+
+function openPlanChangeLine() {
+  const st = backendData.storeInfo || {};
+  const msg = `你好，我是「${st.store_name || ''}」，想升級為「${PLAN_CHANGE_NAMES[st.pending_change_plan] || ''}」，應付 NT$ ${Number(st.pending_change_amount || 0).toLocaleString()}${st.pending_change_credit ? `（已折抵 NT$ ${Number(st.pending_change_credit).toLocaleString()}）` : ''}，請給我付款連結。`;
+  window.open('https://line.me/R/oaMessage/@480kqjoj/?' + encodeURIComponent(msg), '_blank');
+}
+
+function planChangeInvoiceHtml(inv) {
+  inv = inv || {};
+  const kind = inv.type === 'company' ? 'company' : inv.type === 'donate' ? 'donate' : (inv.carrier_type === 'mobile' ? 'mobile' : inv.carrier_type === 'cert' ? 'cert' : 'email');
+  const opt = (v, l) => `<option value="${v}" ${kind === v ? 'selected' : ''}>${l}</option>`;
+  const box = 'width:100%;padding:8px 10px;border:1px solid #DCCAB5;border-radius:10px;font-size:12px;margin-top:6px';
+  const esc = v => String(v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<div class="p-3 bg-white rounded-xl border border-brand-200">
+    <div class="font-bold mb-1">🧾 發票開立方式</div>
+    <select id="pc-inv-kind" style="${box}" onchange="document.getElementById('pc-inv-a').style.display=['mobile','cert','company','donate'].includes(this.value)?'block':'none';document.getElementById('pc-inv-b').style.display=this.value==='company'?'block':'none';document.getElementById('pc-inv-a').placeholder={mobile:'手機條碼，例：/ABC1234',cert:'自然人憑證條碼',company:'統一編號（8 碼）',donate:'愛心碼（3～7 碼）'}[this.value]||''">
+      ${opt('email', '個人（寄 Email）')}${opt('mobile', '手機條碼載具')}${opt('cert', '自然人憑證')}${opt('company', '公司統編')}${opt('donate', '捐贈')}
+    </select>
+    <input id="pc-inv-a" style="${box};display:${kind === 'email' ? 'none' : 'block'}" value="${esc(inv.carrier || inv.tax_id || inv.donate_code)}" placeholder="">
+    <input id="pc-inv-b" style="${box};display:${kind === 'company' ? 'block' : 'none'}" value="${esc(inv.company_title)}" placeholder="公司抬頭">
+  </div>`;
+}
+function readPlanChangeInvoice() {
+  const k = document.getElementById('pc-inv-kind')?.value || 'email';
+  const a = (document.getElementById('pc-inv-a')?.value || '').trim().toUpperCase();
+  const b = (document.getElementById('pc-inv-b')?.value || '').trim();
+  if (k === 'mobile') return /^\/[0-9A-Z.+-]{7}$/.test(a) ? { type: 'personal', carrier_type: 'mobile', carrier: a } : '手機條碼格式為「/」加 7 碼，例如 /ABC1234';
+  if (k === 'cert') return /^[A-Z]{2}[0-9]{14}$/.test(a) ? { type: 'personal', carrier_type: 'cert', carrier: a } : '自然人憑證條碼為 2 碼英文加 14 碼數字';
+  if (k === 'company') return !/^\d{8}$/.test(a) ? '統一編號需為 8 位數字' : (!b ? '請填寫公司抬頭' : { type: 'company', tax_id: a, company_title: b });
+  if (k === 'donate') return /^\d{3,7}$/.test(a) ? { type: 'donate', donate_code: a } : '愛心碼需為 3～7 位數字';
+  return { type: 'personal', carrier_type: 'email' };
+}
+
+async function requestPlanChange(target) {
+  const st = backendData.storeInfo || {};
+  const q = planChangeQuote || {};
+  const o = (q.options || []).find(x => x.target === target);
+  if (!o) return Swal.fire('暫時無法讀取方案', '請重新整理頁面後再試一次。', 'error');
+  const c = await Swal.fire({
+    title: `申請升級為「${o.name}」？`,
+    html: `<div class="text-left text-xs space-y-2 leading-relaxed">
+      <div class="p-3 bg-brand-50 rounded-xl">應付金額：<b class="text-base">NT$ ${Number(o.amount).toLocaleString()}</b>${o.credit ? `（原價 NT$ ${Number(o.price).toLocaleString()}，折抵已繳月費 NT$ ${Number(o.credit).toLocaleString()}）` : ''}</div>
+      <div>• 短網址、顧客、預約資料全部保留，不用重新下單。</div>
+      ${st.billing_cycle === 'monthly' ? '<div>• 變更完成後，我們會停止原本每月 10 日的月繳扣款。</div>' : ''}
+      ${target !== 'yearly' ? '<div>• 買斷後永久使用，不再有到期日。</div>' : '<div>• 年繳到期日會從目前到期日再往後延一年。</div>'}
+      ${planChangeInvoiceHtml(q.invoice)}
+    </div>`,
+    showCancelButton: true, confirmButtonText: '送出申請並前往付款', cancelButtonText: '再想想', confirmButtonColor: '#0369A1',
+    preConfirm: () => { const inv = readPlanChangeInvoice(); if (typeof inv === 'string') { Swal.showValidationMessage(inv); return false; } return inv; }
+  });
+  if (!c.isConfirmed) return;
+  const payWin = window.open('about:blank', '_blank');
+  try {
+    const r = await adminRpc('request_plan_change', { p_target: target, p_invoice: c.value });
+    if (!r || !r.success) throw new Error((r && r.message) || '申請失敗');
+    Object.assign(backendData.storeInfo, { pending_change_plan: r.plan_key, pending_change_amount: r.amount, pending_change_credit: r.credit, pending_change_at: new Date().toISOString() });
+    fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'planChangeRequested' }) }).catch(() => {});
+    renderPlanChangeCard();
+    const link = planChangePayLink(r.plan_key, r.credit);
+    if (link) {
+      if (payWin) payWin.location.href = link; else window.open(link, '_blank');
+      Swal.fire('申請已送出', '付款頁已在新分頁開啟。付款後我們確認入帳，1 個工作天內完成變更並寄信通知您。', 'success');
+    } else {
+      if (payWin) payWin.close();
+      Swal.fire({ title: '申請已送出', html: '這個折抵金額的付款連結由客服提供，請按下方按鈕到官方 LINE 傳送訊息。', icon: 'success', confirmButtonText: '開啟官方 LINE', confirmButtonColor: '#06C755' })
+        .then(x => { if (x.isConfirmed) openPlanChangeLine(); });
+    }
+  } catch (e) {
+    if (payWin) payWin.close();
+    Swal.fire('申請失敗', e.message, 'error');
+  }
+}
+
+async function cancelPlanChange() {
+  const c = await Swal.fire({ title: '取消這次的方案變更申請？', text: '若已付款，請先到官方 LINE 告知客服。', icon: 'question', showCancelButton: true, confirmButtonText: '取消申請', cancelButtonText: '保留' });
+  if (!c.isConfirmed) return;
+  try {
+    await adminRpc('cancel_plan_change');
+    Object.assign(backendData.storeInfo, { pending_change_plan: null, pending_change_amount: null, pending_change_credit: null });
+    renderPlanChangeCard();
+    Swal.fire('已取消申請', '', 'success');
+  } catch (e) { Swal.fire('取消失敗', e.message, 'error'); }
 }
 
 function openPayUniLink(url, planTitle) {
