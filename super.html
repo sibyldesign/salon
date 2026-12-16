@@ -24,6 +24,14 @@
       }
     }
   </script>
+<style>
+    /* Swal 棕色主題：只改預設色，有指定 confirmButtonColor（例如刪除紅色）的照舊 */
+    div.swal2-popup { border-radius: 1.25rem; }
+    div.swal2-popup .swal2-styled.swal2-confirm { --swal2-confirm-button-background-color: #8C7355; border-radius: .75rem; }
+    div.swal2-popup .swal2-styled.swal2-cancel { --swal2-cancel-button-background-color: #D5C4B4; color: #3D2B1F; border-radius: .75rem; }
+    div.swal2-popup .swal2-styled:focus { box-shadow: 0 0 0 3px rgba(140,115,85,.3); }
+    div.swal2-popup input[type="checkbox"], div.swal2-popup input[type="radio"] { accent-color: #8C7355; }
+  </style>
 </head>
 <body class="bg-brand-50 text-brand-900 antialiased pb-20 select-none">
 
@@ -855,8 +863,10 @@
               </div>
 
               <div><b>後台密碼：</b><button type="button" onclick="viewStorePin('${s.id}')" class="text-emerald-700 underline text-[10px] font-bold">查看</button> <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-blue-600 underline text-[10px] ml-1">重設</button></div>
-              <div><b>建立時間：</b>${s.created_at ? s.created_at.replace('T', ' ').substring(0, 16) : '未知'}</div>
+              <div><b>下單建立：</b>${fmtDT(s.created_at)}${s.activated_at ? `<span class="text-gray-400">・開通 ${fmtDay(s.activated_at)}</span>` : ''}</div>
             </div>
+
+            ${storeBillingHtml(s)}
 
             <div class="flex gap-2 flex-wrap items-center justify-between pt-1 border-t border-brand-100">
               <div class="flex gap-1.5 flex-wrap">
@@ -1022,7 +1032,14 @@
                 <div><b>後台 PIN：</b><button type="button" onclick="viewStorePin('${s.id}')" class="text-emerald-700 underline text-[10px] font-bold">查看</button></div>
                 <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-purple-700 underline text-[10px]">重設</button>
               </div>
+
+              <div><b>下單建立：</b>${fmtDT(s.created_at)}</div>
+              <div>${(() => { const up = storeLastUpgrade(s.id);
+                return up ? `<b>升級變更：</b>${fmtDT(up.paid_at || up.created_at)}<span class="text-gray-400">（${escapeHtmlSafe(up.plan_name || '')}）</span>`
+                          : `<b>開通日期：</b>${s.activated_at ? fmtDT(s.activated_at) : (isPending ? '尚未開通' : '—')}`; })()}</div>
             </div>
+
+            ${storeBillingHtml(s)}
 
             <div class="flex flex-wrap justify-between items-center pt-1 border-t border-purple-100 gap-2">
               <div class="flex gap-1.5">
@@ -2099,7 +2116,10 @@
       const s = allStores.find(x => x.id === id) || {};
       const currentPlan = PLAN_KEY_NAMES[s.order_plan_key] || s.plan_name || '未知';
       const options = {};
-      const allPlans = { monthly: '月繳體驗方案 NT$680/月', yearly: '年度旗艦方案 NT$6,600', beauty_std: '美業標準買斷版 NT$13,800', beauty_flg: '美業全配買斷版 NT$19,800', pet_std: '寵美標準買斷版 NT$14,800', pet_flg: '寵美全配買斷版 NT$20,800' };
+      const isPet = String(s.industry_mode || s.industry_type || 'beauty').startsWith('pet');
+      const allPlans = isPet
+        ? { yearly: '年度旗艦方案 NT$6,600', pet_basic: '寵美基本買斷版 NT$9,800', pet_std: '寵美標準買斷版 NT$14,800', pet_flg: '寵美全配買斷版 NT$20,800' }
+        : { yearly: '年度旗艦方案 NT$6,600', beauty_basic: '美業基本買斷版 NT$8,800', beauty_std: '美業標準買斷版 NT$13,800', beauty_flg: '美業全配買斷版 NT$19,800' };
       for (const [k, v] of Object.entries(allPlans)) {
         if (k !== s.order_plan_key) options[k] = v;
       }
@@ -2107,7 +2127,7 @@
         title: `【${escapeHtmlSafe(s.store_name)}】方案變更`,
         html: `<p class="text-sm mb-2">目前方案：<b>${escapeHtmlSafe(currentPlan)}</b></p><p class="text-xs text-gray-500">選擇要切換到的方案：</p>`,
         input: 'select', inputOptions: options, inputPlaceholder: '請選擇目標方案',
-        showCancelButton: true, confirmButtonText: '發起變更', cancelButtonText: '取消', confirmButtonColor: '#0369A1',
+        showCancelButton: true, confirmButtonText: '發起變更', cancelButtonText: '取消',
         inputValidator: v => !v ? '請選擇方案' : null
       });
       if (!target) return;
@@ -2149,6 +2169,7 @@
         billingRows = res.ok ? await res.json() : [];
       } catch (e) { billingRows = []; }
       renderBillingZone();
+      try { renderStores(); renderLifetimeStores(); } catch (e) {}
     }
     function setBillingFilter(f) { billingFilter = f; renderBillingZone(); }
     function renderBillingZone() {
@@ -2189,14 +2210,14 @@
           </div>
         </details>`;
     }
-    async function saveInvoiceNo(id) {
-      const v = (document.getElementById('inv-no-' + id)?.value || '').trim();
+    async function saveInvoiceNo(id, inputId) {
+      const v = (document.getElementById(inputId || ('inv-no-' + id))?.value || '').trim();
       try {
         const r = await superRpc('super_mark_invoice', { p_record_id: id, p_invoice_no: v });
         if (!r || !r.success) throw new Error('找不到這筆紀錄');
         const row = billingRows.find(x => x.id === id);
         if (row) { row.invoice_no = v ? v.toUpperCase() : null; row.invoice_issued_at = v ? new Date().toISOString() : null; }
-        renderBillingZone();
+        renderBillingZone(); renderStores(); renderLifetimeStores();
       } catch (e) { Swal.fire('儲存失敗', e.message, 'error'); }
     }
     function exportBillingCsv() {
@@ -2210,6 +2231,67 @@
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
       a.download = `Sibyl收款發票_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+
+    // ========================================================
+    // 店家卡片：本期發票 + 歷次收款（每期下單 / 扣款時間）
+    // ========================================================
+    const fmtDT = d => d ? new Date(d).toLocaleString('zh-TW', { hour12: false, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+    const fmtDay = d => d ? new Date(d).toLocaleDateString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—';
+    function storeBillingRows(storeId) {
+      // 由舊到新排，才能算第幾期
+      return billingRows.filter(r => r.store_id === storeId).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    }
+    function storeLastUpgrade(storeId) {
+      const ups = storeBillingRows(storeId).filter(r => r.kind === 'upgrade' && r.status === 'paid');
+      return ups.length ? ups[ups.length - 1] : null;
+    }
+    function billingRowLine(r, label, compact) {
+      const st = r.status === 'paid' ? '<span class="text-emerald-700 font-bold">已付款</span>'
+        : r.status === 'cancelled' ? '<span class="text-gray-400">已取消</span>' : '<span class="text-amber-700 font-bold">待付款</span>';
+      const inputId = `card-inv-${r.id}`;
+      return `
+        <div class="py-2 flex flex-col md:flex-row md:items-center gap-1.5 md:justify-between ${r.status === 'cancelled' ? 'opacity-50' : ''}">
+          <div class="space-y-0.5">
+            <div><b>${label}</b> <span class="px-1.5 py-0.5 rounded bg-white border border-brand-200 text-[10px]">${BILL_KIND[r.kind] || r.kind}</span>
+              ${escapeHtmlSafe(r.plan_name || '')} <b class="font-mono">NT$ ${Number(r.amount || 0).toLocaleString()}</b>${r.credit ? `<span class="text-emerald-700">（折抵 ${Number(r.credit).toLocaleString()}）</span>` : ''} ${st}</div>
+            <div class="text-gray-500">下單 ${fmtDT(r.created_at)}・付款 ${fmtDT(r.paid_at)}${r.payuni_trade_no ? `・PAYUNi <span class="font-mono select-all">${escapeHtmlSafe(r.payuni_trade_no)}</span>` : ''}</div>
+            <div class="text-gray-700">🧾 ${invoiceSummary(r)}${r.buyer_email ? `・<span class="font-mono select-all">${escapeHtmlSafe(r.buyer_email)}</span>` : ''}</div>
+          </div>
+          ${r.status === 'cancelled' ? '' : `
+          <div class="flex items-center gap-1 shrink-0">
+            <input id="${inputId}" value="${escapeHtmlSafe(r.invoice_no || '')}" placeholder="發票號碼" maxlength="12" class="w-28 px-2 py-1 border border-brand-200 rounded-lg font-mono uppercase bg-white">
+            <button type="button" onclick="saveInvoiceNo('${r.id}','${inputId}')" class="px-2.5 py-1 rounded-lg font-bold ${r.invoice_no ? 'bg-gray-100 text-gray-600' : 'bg-[#8C7355] text-white'}">${r.invoice_no ? '更新' : '已開立'}</button>
+          </div>`}
+        </div>`;
+    }
+    function storeBillingHtml(s) {
+      const rows = storeBillingRows(s.id);
+      if (!rows.length) {
+        const inv = s.invoice_info ? invoiceSummary(Object.assign({ invoice_type: s.invoice_info.type }, s.invoice_info)) : '未填（舊店家）';
+        return `<div class="p-3 rounded-2xl border border-dashed border-brand-200 bg-brand-50/40 text-[11px] text-gray-500">
+          🧾 尚無收款紀錄（新系統上線前建立的店家）・發票資料：${inv}</div>`;
+      }
+      // 期數：依時間排序，下單與續扣才算一期（取消、升級不算）
+      let n = 0;
+      const labeled = rows.map(r => ({ r, label: r.status === 'cancelled' ? '（取消）' : (r.kind === 'upgrade' ? '升級' : `第 ${++n} 期`) }));
+      const live = labeled.filter(x => x.r.status !== 'cancelled');
+      const cur = live.length ? live[live.length - 1] : labeled[labeled.length - 1];
+      const todo = rows.filter(r => r.status === 'paid' && !r.invoice_no).length;
+      const history = labeled.slice().reverse();
+      return `
+        <div class="p-3 rounded-2xl border border-brand-200 bg-[#FBF7F1] text-[11px] space-y-1">
+          <div class="font-bold text-brand-900 flex items-center gap-1.5">本期收款與發票
+            ${todo ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px]">待開立 ${todo}</span>` : '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px]">發票已開齊</span>'}
+          </div>
+          ${billingRowLine(cur.r, cur.label)}
+          ${history.length > 1 ? `
+          <details class="pt-1 border-t border-brand-100">
+            <summary class="cursor-pointer text-brand-700 font-bold">歷次收款紀錄（共 ${live.length} 筆）</summary>
+            <div class="divide-y divide-brand-100">${history.filter(x => x.r.id !== cur.r.id).map(x => billingRowLine(x.r, x.label)).join('')}</div>
+          </details>` : ''}
+        </div>`;
     }
 
     function escapeHtmlSafe(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
