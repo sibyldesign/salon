@@ -1198,25 +1198,23 @@
   const SUPABASE_ANON_KEY = "sb_publishable_JnpaLZVnGkW9Jr967LeYuQ_d8bXwfnz";
   const API_URL = "https://script.google.com/macros/s/AKfycbxJlhG1eDEwuyjiJedTtvND-iwIzGXA3sfc_iN_Pq-15LIKWwlHGDX5tFRVdlOzfanONA/exec";
   
-  const urlParams = new URLSearchParams(window.location.search);
-  let CURRENT_STORE_ID = (urlParams.get('store_id') || '2deb066f-98f2-4283-945b-6ae0d6a89acb').trim();
-  // 優先從網址取 UID (作法 B)，若無則準備由 LIFF 取 (作法 A)
-let guestLineUid = (urlParams.get('uid') || urlParams.get('line_uid') || '').trim();
-
-// 若在 LINE 內開啟且未帶 uid 參數，嘗試由 LIFF 快速抓取
-if (!guestLineUid && window.liff && typeof liff.init === 'function') {
-  liff.init({ liffId: "您的_LIFF_ID" }).then(() => {
-    if (liff.isLoggedIn()) {
-      liff.getProfile().then(profile => {
-        if (profile && profile.userId) {
-          guestLineUid = profile.userId;
-          const lineNameInput = document.getElementById('lineName');
-          if (lineNameInput && !lineNameInput.value) lineNameInput.value = profile.displayName || '';
-        }
-      }).catch(() => {});
+  const LIFF_ID = "2011183690-A3PkQLO3";
+  const urlParams = (function () {
+    // 從 LIFF 開啟時，參數會包在 liff.state 裡（例如 liff.line.me/ID?store_id=xxx）
+    const p = new URLSearchParams(window.location.search);
+    const st = p.get('liff.state');
+    if (st) {
+      try { new URLSearchParams(decodeURIComponent(st).replace(/^[^?]*\?/, '')).forEach((v, k) => { if (!p.has(k)) p.set(k, v); }); } catch (e) {}
     }
-  }).catch(() => {});
-}
+    return p;
+  })();
+  // 資安：不再預設帶入測試門市；沒有門市參數時顯示錯誤，避免客人的預約送錯店
+  let CURRENT_STORE_ID = (urlParams.get('store_id') || '').trim();
+  // 資安：顧客 LINE UID 只能由 LIFF 登入取得（不再接受網址 ?uid= 帶入，避免被冒用）
+  let guestLineUid = '';
+  let customerLineUid = '';
+  const isValidLineUid = v => /^U[0-9a-f]{32}$/.test(String(v || ''));
+
   let activeBookingSubMode = 'grooming';
 
   const DEFAULT_SERVICES = [
@@ -1328,33 +1326,47 @@ function parseSmartPrice(rawVal) {
         method: "POST",
         headers: {
           "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-          "Content-Type": "application/json",
-          "Prefer": "resolution=merge-duplicates,return=representation"
+          "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal"
         },
         body: JSON.stringify(payload)
       });
+      return res.ok;
+    } catch (e) { return false; }
+  }
 
-    if (!res.ok) {
-      const errText = await res.text();
-      if (errText.includes("line_user_id") || errText.includes("PGRST204")) {
-        // 將 line_user_id 打包進 notes，並自 payload 移除後立即重發
-        dbPayload.notes = `${dbPayload.notes || ''} | 【LINE_UID: ${dbPayload.line_user_id || ''}】`.trim();
-        delete dbPayload.line_user_id;
+  // 呼叫資料庫受控函式（前台所有查詢 / 回報都走這裡）
+  async function supabaseRpc(fn, args = {}) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args)
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!res.ok) throw new Error((data && (data.hint || data.message)) || '連線異常，請稍後再試');
+    return data;
+  }
 
-        res = await fetch(`${SUPABASE_URL}/rest/v1/bookings`, {
-          method: "POST",
-          headers: {
-            "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-            "Content-Type": "application/json", "Prefer": "return=representation"
-          },
-          body: JSON.stringify(dbPayload)
-        });
-      }
-      if (!res.ok) throw new Error(await res.text());
-    }
-    const resData = await res.json();
-      return res.ok ? await res.json() : null;
-    } catch(e) { return null; }
+  // 通知後端（GAS）：只傳預約編號，其餘資料由後端自行讀取
+  function notifyBackend(action, payload) {
+    return fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(Object.assign({ action, store_id: CURRENT_STORE_ID }, payload || {}))
+    }).catch(err => console.warn("通知略過:", err));
+  }
+
+  // 把資料庫錯誤代碼轉成顧客看得懂的話
+  function friendlyBookingError(msg) {
+    const m = String(msg || '');
+    if (m.includes('BOOKING_BLOCKED') || m.includes('預約名額已滿')) return { title: '預約名額已滿', text: '抱歉，門市目前預約排程已滿，暫不開放線上填單，請直接致電門市洽詢。', icon: 'info' };
+    if (m.includes('STORE_UNAVAILABLE') || m.includes('暫停線上預約')) return { title: '門市暫停線上預約', text: '此門市目前暫停線上預約，請直接聯繫門市。', icon: 'info' };
+    if (m.includes('TOO_MANY') || m.includes('送出次數過多')) return { title: '送出次數過多', text: '同一支手機短時間內送出太多次，請稍候 10 分鐘再試。', icon: 'warning' };
+    if (m.includes('INVALID_TIME') || m.includes('預約時段不正確')) return { title: '預約時段不正確', text: '這個時段已經過去或超出可預約範圍，請重新選擇。', icon: 'warning' };
+    if (m.includes('INVALID_PHONE')) return { title: '手機號碼格式不正確', text: '請重新確認手機號碼。', icon: 'warning' };
+    if (m.includes('idx_prevent_staff_double_booking') || m.includes('duplicate key')) return { title: '這個時段剛被預約走了', text: '請重新整理頁面並挑選其他時段。', icon: 'warning' };
+    return { title: '預約傳送失敗', text: '連線逾時或系統忙碌，請稍後重試。', icon: 'error' };
   }
 
   function applyThemeColors(themeKey) {
@@ -1526,16 +1538,17 @@ function applyIndustryModeUI(mode) {
 
       // ✅ 正確代碼（個資隔離安全視圖版）：
       const nowIso = new Date().toISOString();
-      const [stores, settings, services, portfolios, bookings] = await Promise.all([
-        directSupabaseFetch(`stores?id=eq.${CURRENT_STORE_ID}&select=*`),
-        directSupabaseFetch(`store_settings?store_id=eq.${CURRENT_STORE_ID}&select=*`),
-        directSupabaseFetch(`services?store_id=eq.${CURRENT_STORE_ID}&order=sort_order.asc,created_at.asc&select=*`),
+      if (!CURRENT_STORE_ID) return;
+      const [storeInfo, settingsCfg, services, portfolios, bookings] = await Promise.all([
+        supabaseRpc('get_public_store', { p_store_id: CURRENT_STORE_ID }).catch(() => null),
+        supabaseRpc('get_public_store_config', { p_store_id: CURRENT_STORE_ID }).catch(() => null),
+        directSupabaseFetch(`services?store_id=eq.${CURRENT_STORE_ID}&is_active=eq.true&order=sort_order.asc,created_at.asc&select=*`),
         directSupabaseFetch(`portfolios?store_id=eq.${CURRENT_STORE_ID}&order=sort_order.asc,created_at.desc&select=*`),
         directSupabaseFetch(`public_booked_slots?store_id=eq.${CURRENT_STORE_ID}&appointment_time=gte.${nowIso}&select=appointment_time,staff_id,duration_minutes,service_group_type`)
       ]);
 
-      const sCfg = (Array.isArray(settings) && settings.length > 0) ? settings[0] : {};
-      const sInfo = (Array.isArray(stores) && stores.length > 0) ? stores[0] : {};
+      const sCfg = settingsCfg || {};
+      const sInfo = storeInfo || {};
 
       // 🌟【關鍵位置：修改三放在這裡】：註冊全域變數，供送單與 LINE 按鈕調用
       window.storeSettings = sCfg;
@@ -1638,9 +1651,9 @@ function applyIndustryModeUI(mode) {
         pet_profile_questions: sCfg.pet_profile_questions || [],
         front_stay_notice: sCfg.front_stay_notice || '',
         enable_front_stay_notice: sCfg.enable_front_stay_notice !== false,
-        lineChannelToken: sCfg.line_channel_token || '',
-        ownerLineUid: sCfg.owner_line_uid || '',
         lineCardTheme: sCfg.line_card_theme || 'latte',
+        depositReportMode: sCfg.deposit_report_mode || 'both',
+        enableAuditBooking: sCfg.enable_audit_booking !== false,
         ig: sCfg.ig_url || "#",
         line: sCfg.line_url || "#",
         map: sCfg.map_url || "#",
@@ -1802,111 +1815,9 @@ function applyIndustryModeUI(mode) {
 // 1. 輸入電話自動帶入全部資料 (個人資料 + 毛孩履歷 + 包卡儲值資產 + 訂金區塊)
 // ========================================================
 async function checkPhoneAndLoadBenefits(el) {
-  const phone = el.value.trim().replace(/[^0-9]/g, '');
-  if (phone.length < 8) return;
-
-  const [custs, bookings, pets, pkgs] = await Promise.all([
-    directSupabaseFetch(`customers?store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phone}`),
-    directSupabaseFetch(`bookings?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc&limit=1`),
-    directSupabaseFetch(`pets?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc`),
-    directSupabaseFetch(`customer_packages?store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phone}&remaining_times=gt.0`)
-  ]);
-
-  const welcomeMsg = document.getElementById('welcome-msg');
-  const custTypeInput = document.getElementById('custType');
-  const nameInput = document.getElementById('name');
-  const lineNameInput = document.getElementById('lineName');
-  const emailInput = document.getElementById('email');
-
-  // A. 自動判定舊客並切換身份按鈕
-  let foundName = '';
-  let foundLine = '';
-  let foundEmail = '';
-  let walletBalance = 0;
-  let discountPercent = 1;
-
-  if (custs && custs.length > 0) {
-    foundName = custs[0].name || '';
-    walletBalance = Number(custs[0].wallet_balance || 0);
-    discountPercent = Number(custs[0].member_discount || 1);
-  }
-
-  if (bookings && bookings.length > 0) {
-    if (!foundName) foundName = bookings[0].customer_name || '';
-    foundLine = bookings[0].line_name || '';
-    if (bookings[0].notes && bookings[0].notes.includes('Email:')) {
-      foundEmail = bookings[0].notes.split('Email:')[1].trim().split(' ')[0].split('|')[0].trim();
-    }
-  }
-
-  if (foundName || (bookings && bookings.length > 0)) {
-    // 切換為舊朋友身份
-    const oldBtn = document.querySelector('.type-btn[onclick*="\'old\'"]');
-    if (oldBtn) setType('old', oldBtn);
-    if (custTypeInput) custTypeInput.value = 'old';
-
-    if (welcomeMsg) {
-      welcomeMsg.innerHTML = `<i class="fa-solid fa-circle-check"></i> 歡迎回來！已為您自動帶入歷史預約資料`;
-      welcomeMsg.classList.remove('hidden');
-    }
-  } else {
-    const newBtn = document.querySelector('.type-btn[onclick*="\'new\'"]');
-    if (newBtn) setType('new', newBtn);
-    if (custTypeInput) custTypeInput.value = 'new';
-    if (welcomeMsg) welcomeMsg.classList.add('hidden');
-  }
-
-  // B. 自動回填文字欄位 (若目前欄位為空才帶入，避免蓋掉使用者正在打的字)
-  if (foundName && nameInput && !nameInput.value) nameInput.value = foundName;
-  if (foundLine && lineNameInput && !lineNameInput.value) lineNameInput.value = foundLine;
-  if (foundEmail && emailInput && !emailInput.value) emailInput.value = foundEmail;
-
-  // C. 更新儲值金與包卡全域資產變數
-  memberData.walletBalance = walletBalance;
-  memberData.discountPercent = discountPercent;
-  memberData.packages = pkgs || [];
-
-  const walletCard = document.getElementById('memberWalletCard');
-  const dispWallet = document.getElementById('displayWalletBalance');
-  const dispPkgs = document.getElementById('displayPackagesList');
-
-  if (walletBalance > 0 || (pkgs && pkgs.length > 0)) {
-    if (dispWallet) dispWallet.innerText = walletBalance.toLocaleString();
-    if (dispPkgs) {
-      if (pkgs && pkgs.length > 0) {
-        dispPkgs.innerHTML = `<i class="fa-solid fa-ticket text-emerald-600"></i> 名下可用包卡：` + 
-          pkgs.map(p => `<span class="bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-bold">${p.service_name} 剩 ${p.remaining_times} 堂</span>`).join(' ');
-        dispPkgs.classList.remove('hidden');
-      } else {
-        dispPkgs.classList.add('hidden');
-      }
-    }
-    if (walletCard) walletCard.classList.remove('hidden');
-  } else {
-    if (walletCard) walletCard.classList.add('hidden');
-  }
-
-  // D. 毛孩名冊下拉選單與履歷帶入
-  userPetProfiles = pets || [];
-  const multiBox = document.getElementById('multiPetSelectBlock');
-  const dropdown = document.getElementById('multiPetDropdown');
-
-  if (userPetProfiles.length > 0) {
-    let optHtml = `<option value="" disabled>--- 請選擇本次施作毛孩 ---</option>`;
-    userPetProfiles.forEach((p, idx) => {
-      optHtml += `<option value="${idx}" ${idx === 0 ? 'selected' : ''}>🐾 ${p.name} (${p.breed || '一般'}) - 包卡: ${p.package_balance || 0}堂 / 儲值: $${p.wallet_balance || 0}</option>`;
-    });
-    if (dropdown) dropdown.innerHTML = optHtml;
-    if (multiBox) multiBox.classList.remove('hidden');
-    selectFrontPetByIndex(0);
-  } else {
-    if (multiBox) multiBox.classList.add('hidden');
-    document.getElementById('petAssetBadge')?.classList.add('hidden');
-  }
-
-  // E. 重新校準訂金提示與計價試算
-  updateDepositSectionDisplay();
-  updateCheckoutSummary();
+  // 舊版函式保留名稱相容，統一改用下方 checkCustomerBenefitsByPhone（走受控 RPC）
+  lastLoadedPhone = '';
+  return checkCustomerBenefitsByPhone();
 }
 
   // 清除輸入欄位或回填現有毛孩
@@ -2127,31 +2038,17 @@ function removePetBlock(idx) {
   async function syncCurrentPetToDatabase(phone, ownerName) {
   const petName = document.getElementById('petName')?.value.trim();
   if (!petName || !phone) return;
-
-  const breed = document.getElementById('petBreed')?.value.trim() || '';
-  const weight = Number(document.getElementById('petWeight')?.value || 0);
-  const age = document.getElementById('petAge')?.value.trim() || '';
-  const notes = document.getElementById('petPersonality')?.value.trim() || '';
-  const photoUrl = document.getElementById('petPhotoUrl_1')?.value || ''; // 【關鍵補充】
-
-  const payload = {
-    store_id: CURRENT_STORE_ID,
-    customer_phone: phone,
-    name: petName,
-    breed: breed,
-    weight_kg: weight,
-    age_str: age,
-    notes: notes,
-    photo_url: photoUrl,
-    updated_at: new Date().toISOString()
-  };
-
-  const exist = userPetProfiles.find(p => p.name === petName);
-  if (exist) {
-    await directSupabasePatch('pets', `id=eq.${exist.id}`, payload);
-  } else {
-    await directSupabaseUpsert('pets', payload, 'id');
-  }
+  await supabaseRpc('public_upsert_pet', {
+    p_store_id: CURRENT_STORE_ID, p_phone: phone,
+    p_pet: {
+      name: petName,
+      breed: document.getElementById('petBreed')?.value.trim() || '',
+      weight_kg: document.getElementById('petWeight')?.value || '',
+      age_str: document.getElementById('petAge')?.value.trim() || '',
+      notes: document.getElementById('petPersonality')?.value.trim() || '',
+      photo_url: document.getElementById('petPhotoUrl_1')?.value || ''
+    }
+  }).catch(() => {});
 }
 
   function toggleHotelBathSubSelect(type) {
@@ -3980,7 +3877,8 @@ function applyCouponCode() {
   const code = codeInput.value.trim().toUpperCase();
   if (!code) return;
 
-  directSupabaseFetch(`coupons?store_id=eq.${CURRENT_STORE_ID}&code=eq.${code}&is_active=eq.true`).then(res => {
+  supabaseRpc('public_check_coupon', { p_store_id: CURRENT_STORE_ID, p_code: code }).catch(() => ({ valid: false })).then(c => {
+    const res = (c && c.valid) ? [c] : [];
     if (res && res.length > 0) {
       document.getElementById('chk-use-package').checked = false;
       document.getElementById('chk-use-wallet').checked = false;
@@ -4002,24 +3900,8 @@ function applyCouponCode() {
 
   // C. 毛孩照片上傳處理 (上傳至 ImgBB 並記錄網址)
 async function handlePetPhotoUpload(inputEl, targetHiddenId) {
-  const file = inputEl.files[0];
-  if (!file) return;
-  const formData = new FormData();
-  formData.append("image", file);
-
-  try {
-    const res = await fetch(`https://api.imgbb.com/1/upload?key=56cc9473cd6512942296b1fbeb5149de`, {
-      method: "POST",
-      body: formData
-    });
-    const data = await res.json();
-    if (data.success) {
-      document.getElementById(targetHiddenId).value = data.data.url;
-      Swal.fire({ title: '照片上傳成功！', icon: 'success', timer: 800, showConfirmButton: false });
-    }
-  } catch(e) {
-    console.warn("照片上傳失敗:", e);
-  }
+  // 已停用 ImgBB（金鑰曾外流），統一改存 Supabase Storage
+  return handlePetPhotoSupabaseUpload(inputEl, targetHiddenId);
 }
   
   // A. 前台未付訂金，再次輸入手機補填後五碼直接送出
@@ -4028,22 +3910,13 @@ async function submitQuickDepositLast5() {
   const last5 = document.getElementById('depositLast5Input')?.value.trim();
 
   if (!phone || phone.length < 8) return Swal.fire('請先輸入完整手機號碼', '', 'warning');
-  if (!last5 || last5.length !== 5) return Swal.fire('請填寫正確的 5 碼帳號末碼', '', 'warning');
+  if (!/^\d{5}$/.test(last5 || '')) return Swal.fire('請填寫正確的 5 碼帳號末碼', '', 'warning');
 
   Swal.showLoading();
   try {
-    // 查詢該手機最新一筆待確認或已確認預約
-    const bookings = await directSupabaseFetch(`bookings?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc&limit=1`);
-    if (!bookings || bookings.length === 0) {
-      return Swal.fire('查無預約紀錄', '請先完成預約送單，再回填匯款末五碼。', 'info');
-    }
-
-    const targetBooking = bookings[0];
-    await directSupabasePatch('bookings', `id=eq.${targetBooking.id}`, {
-      deposit_reported: true,
-      deposit_last5: last5
-    });
-
+    const r = await supabaseRpc('public_report_deposit', { p_store_id: CURRENT_STORE_ID, p_phone: phone, p_last5: last5, p_receipt_url: null, p_booking_id: null });
+    if (!r || !r.success) return Swal.fire('回報失敗', (r && r.message) || '查無預約紀錄，請先完成預約送單。', 'info');
+    notifyBackend('depositReported', { bookingId: r.booking_id });
     Swal.fire({
       title: '末五碼回報成功！',
       text: `已為您送出帳號末五碼【${last5}】，店家確認入帳後將立即排程通知您。`,
@@ -4299,15 +4172,10 @@ async function checkCustomerBenefitsByPhone() {
   lastLoadedPhone = phone;
 
   try {
-    const [bookings, custs, pkgs, pets] = await Promise.all([
-      directSupabaseFetch(`bookings?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc&limit=3&select=*`),
-      directSupabaseFetch(`customers?store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phone}`),
-      directSupabaseFetch(`customer_packages?store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phone}&remaining_times=gt.0`),
-      directSupabaseFetch(`pets?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc`)
-    ]);
+    const m = await supabaseRpc('public_member_lookup', { p_store_id: CURRENT_STORE_ID, p_phone: phone });
 
-    // 【黑名單攔截】
-    if (custs && custs.length > 0 && custs[0].is_blacklisted === true) {
+    // 【黑名單攔截】（實際阻擋在資料庫端執行，這裡只是提早提示）
+    if (m && m.blocked) {
       phoneInput.value = '';
       lastLoadedPhone = '';
       return Swal.fire({
@@ -4318,53 +4186,19 @@ async function checkCustomerBenefitsByPhone() {
       });
     }
 
-    const nameInput = document.getElementById('name');
-    const lineInput = document.getElementById('lineName');
-    const emailInput = document.getElementById('email');
     const welcomeMsg = document.getElementById('welcome-msg');
+    memberData.walletBalance = Number((m && m.wallet_balance) || 0);
+    memberData.discountPercent = Number((m && m.member_discount) || 1);
+    memberData.packages = (m && m.packages) || [];
+    const pkgs = memberData.packages;
 
-    let foundName = '';
-    let foundLine = '';
-    let foundEmail = '';
-
-    // 1. 優先由 customers 主檔讀取
-    if (custs && custs.length > 0) {
-      foundName = custs[0].name || '';
-      foundLine = custs[0].line_name || '';
-      foundEmail = custs[0].email || '';
-      memberData.walletBalance = Number(custs[0].wallet_balance || 0);
-      memberData.discountPercent = Number(custs[0].member_discount || 1);
-    }
-
-    // 2. 從歷史預約輔助補齊
-    if (bookings && bookings.length > 0) {
-      if (!foundName) foundName = bookings[0].customer_name || '';
-      if (!foundLine && bookings[0].line_name && !bookings[0].line_name.startsWith('U')) {
-        foundLine = bookings[0].line_name;
-      }
-      for (let b of bookings) {
-        if (!foundEmail && b.notes && b.notes.includes('Email:')) {
-          foundEmail = b.notes.split('Email:')[1].trim().split(' ')[0].split('|')[0].trim();
-        }
-      }
-    }
-
-    // 3. 自動帶入三項資訊（姓名、LINE名稱、信箱）
-    if (foundName && nameInput) nameInput.value = foundName;
-    if (foundLine && lineInput) lineInput.value = foundLine;
-    if (foundEmail && emailInput) emailInput.value = foundEmail;
-
-    memberData.packages = pkgs || [];
-
-    if ((custs && custs.length > 0) || (bookings && bookings.length > 0)) {
+    if (m && m.found) {
       const oldBtn = document.querySelector('.type-btn[onclick*="\'old\'"]');
       if (oldBtn) setType('old', oldBtn);
       if (welcomeMsg) {
-        welcomeMsg.innerText = `✓ 歡迎回來！已為您自動帶入歷史預約與資產資料`;
+        // 資安：只顯示遮罩後的姓名，不再自動帶出 Email、LINE 名稱
+        welcomeMsg.innerText = `✓ 歡迎回來${m.masked_name ? '，' + m.masked_name : ''}！已為您帶入會員資產`;
         welcomeMsg.classList.remove('hidden');
-      }
-      if (!guestLineUid && custs && custs.length > 0 && custs[0].line_user_id) {
-        guestLineUid = custs[0].line_user_id;
       }
     }
 
@@ -4390,7 +4224,7 @@ async function checkCustomerBenefitsByPhone() {
     }
 
     // 毛孩名冊下拉選單
-    userPetProfiles = pets || [];
+    userPetProfiles = (m && m.pets) || [];
     const dropdown = document.getElementById('multiPetDropdown');
     if (dropdown) {
       let optHtml = '';
@@ -4434,28 +4268,27 @@ async function checkCustomerBenefitsByPhone() {
   async function resolveStoreIdAndInitLiff() {
     const pathParts = window.location.pathname.split('/').filter(Boolean);
     const storeSlug = pathParts.length > 0 && !pathParts[0].includes('.html') ? pathParts[0] : null;
-    const legacySlug = urlParams.get('s');
-    const paramStoreId = urlParams.get('store_id');
-
-    const targetSlug = storeSlug || legacySlug;
-    if (targetSlug) {
-      const stores = await directSupabaseFetch(`stores?slug=eq.${encodeURIComponent(targetSlug)}&select=id`);
-      if (stores && stores.length > 0) CURRENT_STORE_ID = stores[0].id;
-    } else if (paramStoreId) {
-      CURRENT_STORE_ID = paramStoreId.trim();
+    const targetSlug = storeSlug || urlParams.get('s');
+    if (!CURRENT_STORE_ID && targetSlug) {
+      const st = await supabaseRpc('get_public_store', { p_store_id: null, p_slug: targetSlug }).catch(() => null);
+      if (st && st.id) CURRENT_STORE_ID = st.id;
     }
 
+    // 唯一一次 LIFF 初始化（原本有三處，其中兩處還是佔位字）
     try {
       if (typeof liff !== 'undefined') {
-        await liff.init({ liffId: "2011183690-A3PkQLO3" });
+        await liff.init({ liffId: LIFF_ID });
         if (liff.isLoggedIn()) {
           const profile = await liff.getProfile();
-          guestLineUid = profile.userId;
+          if (isValidLineUid(profile.userId)) {
+            guestLineUid = profile.userId;
+            customerLineUid = profile.userId;
+          }
           const lineNameInput = document.getElementById('lineName');
           if (lineNameInput && !lineNameInput.value) lineNameInput.value = profile.displayName || '';
         }
       }
-    } catch (e) {}
+    } catch (e) { console.warn('LIFF 略過（非 LINE 環境開啟）'); }
   }
 
   // ========================================================
@@ -4464,10 +4297,16 @@ async function checkCustomerBenefitsByPhone() {
 async function checkMaintenanceAndAnnouncement() {
   try {
     // 1. 檢查該店家自身是否被總管執行前後台封鎖
-    const storeRes = await directSupabaseFetch(`stores?id=eq.${CURRENT_STORE_ID}&select=plan_status,store_name`);
+    if (!CURRENT_STORE_ID) {
+      document.getElementById('maintenance-desc').innerText = '預約網址缺少門市資訊，請向店家索取正確的預約連結。';
+      document.getElementById('maintenance-screen').classList.remove('hidden');
+      document.getElementById('booking-ui').style.display = 'none';
+      return false;
+    }
+    const storeRes = await supabaseRpc('get_public_store', { p_store_id: CURRENT_STORE_ID }).then(s => s ? [s] : []).catch(() => []);
     if (storeRes && storeRes.length > 0) {
       const s = storeRes[0];
-      if (s.plan_status === 'locked' || s.plan_status === 'expired') {
+      if (s.plan_status === 'locked' || s.plan_status === 'expired' || s.plan_status === 'pending') {
         document.getElementById('maintenance-desc').innerText = s.plan_status === 'locked' 
           ? `貴店【${s.store_name}】目前服務授權已被總管暫時鎖定，前後台暫停服務。` 
           : `【${s.store_name}】系統授權已到期，請聯繫門市負責人續約。`;
@@ -4689,10 +4528,8 @@ async function checkMaintenanceAndAnnouncement() {
 }
   async function loadApprovedReviews() {
     try {
-      const [res, settings] = await Promise.all([
-        directSupabaseFetch(`customer_reviews?store_id=eq.${CURRENT_STORE_ID}&is_approved=eq.true&order=created_at.desc`),
-        directSupabaseFetch(`store_settings?store_id=eq.${CURRENT_STORE_ID}&select=review_tags`)
-      ]);
+      const res = await directSupabaseFetch(`customer_reviews?store_id=eq.${CURRENT_STORE_ID}&is_approved=eq.true&order=created_at.desc`);
+      const settings = [{ review_tags: (window.storeSettings || {}).review_tags || [] }];
 
       const container = document.getElementById('reviewList');
       const list = (res && res.length > 0) ? res : [
@@ -4807,52 +4644,11 @@ async function submitQuickDepositProof() {
 
   Swal.showLoading();
   try {
-    const bookings = await directSupabaseFetch(`bookings?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=created_at.desc&limit=1`);
-    if (!bookings || bookings.length === 0) return Swal.fire('查無預約紀錄', '請先填寫資料送出預約申請。', 'info');
-
-    const targetBooking = bookings[0];
-    let noteAppend = '';
-    if (receiptUrl) noteAppend += ` 【付款截圖: ${receiptUrl}】`;
-
-    await directSupabasePatch('bookings', `id=eq.${targetBooking.id}`, {
-      deposit_reported: true,
-      deposit_last5: last5 || '',
-      deposit_receipt_url: receiptUrl || '',
-      notes: `${targetBooking.notes || ''} ${noteAppend}`.trim()
+    const r = await supabaseRpc('public_report_deposit', {
+      p_store_id: CURRENT_STORE_ID, p_phone: phone, p_last5: last5 || null, p_receipt_url: receiptUrl || null, p_booking_id: window.lastSubmittedBookingId || null
     });
-
-    // 🌟【功能 3 核心】：顧客回報訂金成功後，即時推播對帳卡片至業主個人 LINE
-    const sCfg = window.storeSettings || (typeof db !== 'undefined' ? db : {});
-    const sInfo = window.currentStore || {};
-    const ownerToken = sCfg.line_channel_token || sInfo.line_channel_token || db.lineChannelToken || '';
-    const ownerUid = sCfg.owner_line_uid || sInfo.owner_line_uid || db.ownerLineUid || '';
-    const isDepositPushEnabled = (sCfg.enable_owner_deposit_notify !== false);
-
-    if (ownerToken && ownerUid && isDepositPushEnabled) {
-      fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "sendLinePushProxy",
-          token: ownerToken,
-          to: ownerUid,
-          cardType: "ownerDepositReport",
-          themeKey: sCfg.line_card_theme || db.lineCardTheme || "latte",
-          data: {
-            bookingId: targetBooking.id,
-            name: targetBooking.customer_name || '顧客',
-            phone: targetBooking.customer_phone || '',
-            depositLast5: last5 || '（傳送截圖）',
-            receiptUrl: receiptUrl || '',
-            service: targetBooking.service_names || '門市服務',
-            price: targetBooking.price || 0,
-            date: targetBooking.appointment_time ? targetBooking.appointment_time.split('T')[0] : '',
-            time: targetBooking.appointment_time ? targetBooking.appointment_time.split('T')[1].slice(0, 5) : '',
-            storeId: CURRENT_STORE_ID
-          }
-        })
-      }).catch(err => console.warn("訂金對帳通報背景略過:", err));
-    }
+    if (!r || !r.success) return Swal.fire('回報失敗', (r && r.message) || '請先填寫資料送出預約申請。', 'info');
+    notifyBackend('depositReported', { bookingId: r.booking_id });
 
     Swal.fire({
       title: '付款憑證已回報！',
@@ -4984,16 +4780,7 @@ document.getElementById('bookForm').onsubmit = async function(e) {
   if (!nameVal) return Swal.fire('請填寫預約人姓名', '', 'warning');
   if (!phoneVal || phoneVal.replace(/\D/g, '').length < 8) return Swal.fire('請填寫正確的手機號碼', '', 'warning');
 
-  // 黑名單阻斷校驗
-  const blacklistCheck = await directSupabaseFetch(`customers?store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phoneVal}&is_blacklisted=eq.true`);
-  if (blacklistCheck && blacklistCheck.length > 0) {
-    return Swal.fire({
-      title: '預約名額已滿',
-      text: '抱歉，門市目前預約排程已滿，暫不開放線上填單，請直接致電門市洽詢。',
-      icon: 'info',
-      confirmButtonColor: '#8C7355'
-    });
-  }
+  // 黑名單阻擋改由資料庫端執行（前端查不到黑名單，也無法被繞過）
 
   let sVal = "";
   let dValRaw = "";
@@ -5162,8 +4949,9 @@ document.getElementById('bookForm').onsubmit = async function(e) {
     if (inp.value.trim()) notesArray.push(`【${inp.getAttribute('data-custom-q')}: ${inp.value.trim()}】`);
   });
 
-  const quickDepositLast5 = document.getElementById('depositLast5Input')?.value.trim() || '';
-  const isReportedDeposit = Boolean(quickDepositLast5.length === 5);
+  const quickDepositLast5Raw = document.getElementById('depositLast5Input')?.value.trim() || '';
+  const quickDepositLast5 = /^\d{5}$/.test(quickDepositLast5Raw) ? quickDepositLast5Raw : '';
+  const isReportedDeposit = Boolean(quickDepositLast5);
 
   let signatureBase64 = "";
   if (sigCanvas && db.enableContract && hasUserActuallySigned) {
@@ -5172,10 +4960,14 @@ document.getElementById('bookForm').onsubmit = async function(e) {
 
   const appointmentIso = `${dValRaw.replace(/\//g, '-')}T${tVal}:00+08:00`;
 
-  // 🌟【上線加固版】：確保無論從 LINE 導流、LIFF 或是電話帶入，UID 絕對不會漏掉
-  const finalGuestLineUid = guestLineUid || (typeof customerLineUid !== 'undefined' ? customerLineUid : '') || '';
+  // 顧客 LINE UID：只採用 LIFF 登入取得的值
+  const finalGuestLineUid = isValidLineUid(guestLineUid) ? guestLineUid : null;
+  // 預約編號由前端產生（訪客沒有讀取權限，無法從資料庫取回新編號）
+  const newBookingId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = crypto.getRandomValues(new Uint8Array(1))[0] % 16; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); });
 
   const dbPayload = {
+    id: newBookingId,
     store_id: CURRENT_STORE_ID,
     customer_name: nameVal,
     customer_phone: phoneVal,
@@ -5191,8 +4983,8 @@ document.getElementById('bookForm').onsubmit = async function(e) {
     staff_name: document.getElementById('staffName')?.value || '不指定',
     signature_url: signatureBase64,
     deposit_reported: isReportedDeposit,
-    deposit_last5: quickDepositLast5,
-    status: "待確認"
+    deposit_last5: quickDepositLast5 || null
+    // status 由資料庫依「是否開啟審核」自動決定，前端無法偽造
   };
 
   try {
@@ -5200,199 +4992,68 @@ document.getElementById('bookForm').onsubmit = async function(e) {
       method: "POST",
       headers: {
         "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`,
-        "Content-Type": "application/json", "Prefer": "return=representation"
+        "Content-Type": "application/json", "Prefer": "return=minimal"
       },
       body: JSON.stringify(dbPayload)
     });
 
-    if (!res.ok) throw new Error(await res.text());
-    const resData = await res.json();
-    const newBookingId = (Array.isArray(resData) && resData[0]) ? resData[0].id : null;
+    if (!res.ok) {
+      const errText = await res.text();
+      const f = friendlyBookingError(errText);
+      btn.disabled = false;
+      btn.innerText = "送出預約申請";
+      return Swal.fire({ title: f.title, text: f.text, icon: f.icon, confirmButtonColor: '#8C7355' });
+    }
+    window.lastSubmittedBookingId = newBookingId;
 
-    // 同步顧客主檔
-    // 🌟 覆蓋更新顧客最新資料 (姓名、LINE名稱、信箱)
+    // 同步顧客主檔（受控 RPC：LINE UID 只會寫入空白欄位）
     const lineValNow = document.getElementById('lineName')?.value.trim() || '';
-    const custProfilePayload = {
-      store_id: CURRENT_STORE_ID,
-      phone: phoneVal,
-      name: nameVal,
-      email: emailVal || '',
-      line_name: lineValNow,
-      updated_at: new Date().toISOString()
-    };
-    if (guestLineUid) custProfilePayload.line_user_id = guestLineUid;
+    supabaseRpc('public_upsert_customer', {
+      p_store_id: CURRENT_STORE_ID, p_phone: phoneVal, p_name: nameVal, p_email: emailVal || '',
+      p_line_name: lineValNow, p_line_uid: finalGuestLineUid
+    }).catch(() => {});
 
-    const custUpsertRes = await directSupabaseUpsert('customers', custProfilePayload, 'store_id,phone');
-    if (!custUpsertRes || custUpsertRes.length === 0) {
-      await directSupabasePatch('customers', `store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phoneVal}`, custProfilePayload);
-    }
-    // ========================================================
-    // 🌟【唯一性防禦】：毛孩資料庫精確防重複更新 (比對電話+名字，覆寫不長新卡)
-    // ========================================================
+    // 毛孩檔案同步（依「手機 + 毛孩名」比對，不重複建立）
     if (db.industryType !== 'beauty') {
-      const syncSinglePetSafely = async (pName, pBreed, pWeight, pAge, pGender, pNotes, pPhoto) => {
-        if (!pName || !phoneVal) return;
-        
-        // 先查詢該家長手機名下是否已經有同名毛孩
-        const existingPets = await directSupabaseFetch(
-          `pets?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phoneVal}&name=eq.${encodeURIComponent(pName)}&limit=1`
-        );
-
-        const petPayload = {
-          store_id: CURRENT_STORE_ID,
-          customer_phone: phoneVal,
-          name: pName,
-          breed: pBreed || '',
-          weight_kg: Number(pWeight || 0),
-          age_str: pAge || '',
-          species: pGender || '',
-          notes: pNotes || '',
-          photo_url: pPhoto || '',
-          updated_at: new Date().toISOString()
-        };
-
-        if (existingPets && existingPets.length > 0) {
-          // 已存在：精確覆寫最新體重、年齡、照片與備註，絕不重複 INSERT 新卡片！
-          await directSupabasePatch('pets', `id=eq.${existingPets[0].id}`, petPayload);
-        } else {
-          // 確實是名下新毛孩：才寫入全新紀錄
-          await directSupabaseUpsert('pets', petPayload);
-        }
+      const petJobs = [];
+      const pushPet = (suffix) => {
+        const g = id => document.getElementById(id + suffix);
+        const pName = g('petName')?.value.trim();
+        if (!pName) return;
+        petJobs.push(supabaseRpc('public_upsert_pet', {
+          p_store_id: CURRENT_STORE_ID, p_phone: phoneVal,
+          p_pet: {
+            name: pName, breed: g('petBreed')?.value.trim() || '', weight_kg: g('petWeight')?.value || '',
+            age_str: g('petAge')?.value.trim() || '', gender: g('petGender')?.value || '',
+            notes: g('petPersonality')?.value.trim() || '',
+            photo_url: (suffix ? document.getElementById(`petPhotoUrl${suffix}`) : document.getElementById('petPhotoUrl_1'))?.value || '',
+            vaccine_year: g('petVaccineYear')?.value || '', deworm_date: g('petDewormDate')?.value || '', allergy_history: g('petAllergy')?.value || ''
+          }
+        }).catch(() => {}));
       };
-
-      // 1. 同步毛孩 1
-      const p1Name = document.getElementById('petName')?.value.trim();
-      if (p1Name) {
-        await syncSinglePetSafely(
-          p1Name,
-          document.getElementById('petBreed')?.value.trim(),
-          document.getElementById('petWeight')?.value,
-          document.getElementById('petAge')?.value.trim(),
-          document.getElementById('petGender')?.value,
-          document.getElementById('petPersonality')?.value.trim(),
-          document.getElementById('petPhotoUrl_1')?.value || ''
-        );
-      }
-
-      // 2. 同步動態追加的額外毛孩 (毛孩 2、毛孩 3...)
-      const extraBlocks = document.querySelectorAll('#additionalPetsContainer [id^="pet-block-"]');
-      for (let block of extraBlocks) {
-        const bIdx = block.id.replace('pet-block-', '');
-        const pName = document.getElementById(`petName_${bIdx}`)?.value.trim();
-        if (pName) {
-          await syncSinglePetSafely(
-            pName,
-            document.getElementById(`petBreed_${bIdx}`)?.value.trim(),
-            document.getElementById(`petWeight_${bIdx}`)?.value,
-            document.getElementById(`petAge_${bIdx}`)?.value.trim(),
-            document.getElementById(`petGender_${bIdx}`)?.value,
-            document.getElementById(`petPersonality_${bIdx}`)?.value.trim(),
-            document.getElementById(`petPhotoUrl_${bIdx}`)?.value || ''
-          );
-        }
-      }
-    }
-    // ==========================================================================
-    // 🚨🚨🚨【客製專用：這理髮型 - 試算表與 C/L/P 服務代碼轉換引擎】🚨🚨🚨
-    // ==========================================================================
-    const isNewCust = (document.getElementById('custType')?.value === 'new');
-    const staffVal = document.getElementById('staffName')?.value?.trim() || '';
-    const isDesignated = (document.getElementById('staffId')?.value !== 'all' && staffVal !== '不指定' && staffVal !== '');
-    
-    let staffCode = 'no';
-    if (isNewCust) {
-      staffCode = (isDesignated && staffVal.includes('Elaine')) ? 'New指(Elaine)' : (isDesignated ? 'New指' : 'Newno');
-    } else if (isDesignated) {
-      staffCode = staffVal;
+      pushPet('');
+      document.querySelectorAll('#additionalPetsContainer [id^="pet-block-"]').forEach(block => pushPet('_' + block.id.replace('pet-block-', '')));
+      await Promise.all(petJobs);
     }
 
-    let shortServiceCode = 'C';
-    const svcUpper = String(sVal || '').toUpperCase();
-    if (svcUpper.includes('燙') || svcUpper.includes('縮毛') || svcUpper.includes('P') || svcUpper.includes('PERM')) {
-      shortServiceCode = 'P';
-    } else if (svcUpper.includes('L剪') || svcUpper.includes('長髮') || svcUpper.includes('設計剪') || svcUpper.includes('長剪')) {
-      shortServiceCode = 'L';
-    } else {
-      shortServiceCode = 'C';
-    }
-
-    const cleanLineName = guestLineUid || document.getElementById('lineName')?.value.trim() || '';
-    const formattedDate = String(dValRaw || '').replace(/-/g, '/');
-    const targetTime = tVal || '11:00';
-
-    let safePhone = String(phoneVal || '').replace(/\D/g, '');
-    if (safePhone.length === 9 && safePhone.startsWith('9')) safePhone = '0' + safePhone;
-
-    // 🌟【關鍵修復】：只依真實店名判定，確保 KEMI 預約絕不連動這理髮型試算表
+    // 通知後端：只送一次、只送預約編號（老闆 LINE、Email、這理試算表都由後端依資料庫內容處理）
+    const notifyPayload = { bookingId: newBookingId };
+    // 🚨【客製專用：這理髮型】試算表 C/L/P 代碼，只有這理會帶出
     const isZheliStore = Boolean(db.storeName && db.storeName.includes('這理'));
-    const currentActualStoreName = db.storeName || "沙龍門市";
-
-    // 🌟【功能 1 & 2】：發送預約成立通知至業主個人 LINE (含一鍵接單/婉拒按鈕)
-    const ownerToken = db.lineChannelToken || sCfg.line_channel_token || '';
-    const ownerUid = db.ownerLineUid || sCfg.owner_line_uid || '';
-    const enableAudit = (sCfg.enable_audit_booking !== false);
-    const enableOneClick = (sCfg.enable_line_one_click_audit !== false);
-
-    const webhookPayload = {
-      action: "submitBooking",
-      store_id: CURRENT_STORE_ID,
-      store_name: db.storeName || "沙龍門市",
-      // ✅ 正確代碼：
-      id: newBookingId,
-      bookingId: newBookingId,
-      enable_deposit: db.enableDeposit,              // 👈 補上訂金開關
-      deposit_amount: db.depositAmount || 0,         // 👈 補上訂金金額
-      deposit_info: db.depositInfo || '',            // 👈 補上匯款帳號
-      transaction_no: `WEB-${Date.now().toString().slice(-6)}`,
-      date: formattedDate,
-      time: targetTime,
-      staff_name: staffCode,
-      customer_name: nameVal,
-      phone: safePhone,
-      email: emailVal,
-      line_channel_token: ownerToken,
-      owner_line_uid: ownerUid,
-      line_card_theme: db.lineCardTheme || sCfg.line_card_theme || 'latte',
-      customer_line_uid: guestLineUid || customerLineUid || '', // 客人 LINE UID
-      line_name: cleanLineName,
-      service_name: sVal,
-      price: finalBasePrice,
-      price_range: cleanPriceRangeText,
-      enable_audit: enableAudit && enableOneClick, // 是否附帶接單/婉拒按鈕
-      status: "待確認",
-      notes: notesArray.join(' | ')
-    };
-
-    fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(webhookPayload)
-    }).catch(err => console.warn("通知發送略過:", err));
-
-    // 只有「這理髮型」才附帶母表 ID 進行試算表串接
     if (isZheliStore) {
-      webhookPayload.spreadsheet_id = "1aK-0xN6FjKO3iWzEuBJJZNiB2fbS9jYbzYuKS7qxWgQ";
+      const isNewCust = (document.getElementById('custType')?.value === 'new');
+      const staffVal = document.getElementById('staffName')?.value?.trim() || '';
+      const isDesignated = (document.getElementById('staffId')?.value !== 'all' && staffVal !== '不指定' && staffVal !== '');
+      let staffCode = 'no';
+      if (isNewCust) staffCode = (isDesignated && staffVal.includes('Elaine')) ? 'New指(Elaine)' : (isDesignated ? 'New指' : 'Newno');
+      else if (isDesignated) staffCode = staffVal;
+      const svcUpper = String(sVal || '').toUpperCase();
+      let shortServiceCode = 'C';
+      if (svcUpper.includes('燙') || svcUpper.includes('縮毛') || svcUpper.includes('P') || svcUpper.includes('PERM')) shortServiceCode = 'P';
+      else if (svcUpper.includes('L剪') || svcUpper.includes('長髮') || svcUpper.includes('設計剪') || svcUpper.includes('長剪')) shortServiceCode = 'L';
+      notifyPayload.sheet_extra = { staff_code: staffCode, service_code: shortServiceCode };
     }
-    // 🚨🚨🚨【客製專用：這理髮型 - 結束】🚨🚨🚨
-    // ==========================================================================
-
-    try {
-      const sCfg = window.storeSettings || (window.storeData && window.storeData.settings) || {};
-      const sInfo = window.currentStore || {};
-
-      webhookPayload.owner_email = sCfg.owner_email || sInfo.owner_email || "";
-      webhookPayload.line_channel_token = db.lineChannelToken || sCfg.line_channel_token || sInfo.line_channel_token || "";
-      webhookPayload.owner_line_uid = db.ownerLineUid || sCfg.owner_line_uid || sInfo.owner_line_uid || "";
-      webhookPayload.enable_line_push = Boolean(webhookPayload.line_channel_token && webhookPayload.owner_line_uid);
-
-      await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(webhookPayload)
-      }).catch(err => console.warn("GAS Webhook 略過:", err));
-    } catch (e) {
-      console.warn("通知發送異常:", e);
-    }
+    notifyBackend('submitBooking', notifyPayload);
 
     // 成功畫面導向與訂金提示
     const isNeedDeposit = db.enableDeposit && ((db.depositMode === 'all') || (db.depositMode === 'new_only' && document.getElementById('custType')?.value === 'new'));
@@ -5415,8 +5076,9 @@ document.getElementById('bookForm').onsubmit = async function(e) {
         confirmButtonColor: '#8C7355',
         preConfirm: () => document.getElementById('swal-deposit-last5')?.value.trim()
       }).then(async (r) => {
-        if (r.value && newBookingId) {
-          await directSupabasePatch('bookings', `id=eq.${newBookingId}`, { deposit_reported: true, deposit_last5: r.value });
+        if (r.value && /^\d{5}$/.test(r.value) && newBookingId) {
+          const dr = await supabaseRpc('public_report_deposit', { p_store_id: CURRENT_STORE_ID, p_phone: phoneVal, p_last5: r.value, p_receipt_url: null, p_booking_id: newBookingId }).catch(() => null);
+          if (dr && dr.success) notifyBackend('depositReported', { bookingId: newBookingId });
         }
         document.getElementById('booking-ui').style.display = 'none';
         document.getElementById('success-screen').classList.remove('hidden');
@@ -5428,7 +5090,8 @@ document.getElementById('bookForm').onsubmit = async function(e) {
 
   } catch (err) {
     console.error("預約送單失敗:", err);
-    Swal.fire('預約傳送失敗', err.message || '連線逾時，請稍後重試', 'error');
+    const f = friendlyBookingError(err && err.message);
+    Swal.fire({ title: f.title, text: f.text, icon: f.icon, confirmButtonColor: '#8C7355' });
     btn.disabled = false;
     btn.innerText = "送出預約申請";
   }
@@ -5496,61 +5159,61 @@ function applyHistoryQueryModuleGating(storeConfig) {
 // 前台顧客查詢歷史預約彈窗 (含未填手機直接引導輸入)
 // ==========================================
 async function openFrontCustomerHistoryModal() {
-  let phone = document.getElementById('phone')?.value.trim().replace(/\D/g, '');
+  const formPhone = document.getElementById('phone')?.value.trim().replace(/\D/g, '') || '';
+  const formName = document.getElementById('name')?.value.trim() || '';
+  const hasLine = isValidLineUid(guestLineUid);
 
-  // 1. 若客人是從 LINE 圖文選單直接點開，尚未在表單填過電話，彈窗請客人輸入手機
-  if (!phone || phone.length < 8) {
-    const { value: inputPhone } = await Swal.fire({
-      title: '查詢我的預約紀錄',
-      html: `
-        <div class="text-left text-xs space-y-2 p-1 text-brand-900 font-sans">
-          <p class="text-gray-500 leading-relaxed">請輸入您預約時登記的聯絡手機號碼：</p>
-          <input type="tel" id="swal-query-phone" maxlength="10" placeholder="例如：0912345678" class="swal2-input text-center font-mono text-base font-bold tracking-wider">
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonText: '立即查詢',
-      cancelButtonText: '返回預約',
-      confirmButtonColor: '#8C7355',
-      preConfirm: () => {
-        const p = document.getElementById('swal-query-phone')?.value.trim().replace(/\D/g, '');
-        if (!p || p.length < 8) {
-          Swal.showValidationMessage('請輸入正確的手機號碼！');
-          return false;
-        }
-        return p;
-      }
-    });
+  // 資安：需「手機 + 預約時填的姓名」相符（從 LINE 開啟則以 LINE 身分驗證），避免任何人輸入別人的手機就能查
+  const { value: q } = await Swal.fire({
+    title: '查詢我的預約紀錄',
+    html: `
+      <div class="text-left text-xs space-y-2 p-1 text-brand-900 font-sans">
+        <p class="text-gray-500 leading-relaxed">請輸入預約時登記的手機與姓名：</p>
+        <input type="tel" id="swal-query-phone" maxlength="10" placeholder="手機，例如：0912345678" value="${formPhone}" class="swal2-input !m-0 !w-full text-center font-mono text-base font-bold tracking-wider">
+        <input type="text" id="swal-query-name" maxlength="30" placeholder="${hasLine ? '已用 LINE 身分驗證，可不填姓名' : '預約時填寫的姓名'}" class="swal2-input !m-0 !w-full text-center text-sm">
+      </div>
+    `,
+    showCancelButton: true,
+    confirmButtonText: '立即查詢',
+    cancelButtonText: '返回預約',
+    confirmButtonColor: '#8C7355',
+    didOpen: () => { const n = document.getElementById('swal-query-name'); if (n && formName) n.value = formName; },
+    preConfirm: () => {
+      const phone = document.getElementById('swal-query-phone')?.value.trim().replace(/\D/g, '');
+      const name = document.getElementById('swal-query-name')?.value.trim();
+      if (!phone || phone.length < 8) { Swal.showValidationMessage('請輸入正確的手機號碼！'); return false; }
+      if (!name && !hasLine) { Swal.showValidationMessage('請輸入預約時填寫的姓名！'); return false; }
+      return { phone, name };
+    }
+  });
+  if (!q) return;
 
-    if (!inputPhone) return;
-    phone = inputPhone;
-    // 同步帶回表單的電話欄位，方便客人後續預約
-    const phoneField = document.getElementById('phone');
-    if (phoneField && !phoneField.value) phoneField.value = phone;
-  }
+  const phoneField = document.getElementById('phone');
+  if (phoneField && !phoneField.value) phoneField.value = q.phone;
 
-  // 2. 開啟查詢清單 Modal
   const modal = document.getElementById('frontHistoryModal');
   const container = document.getElementById('frontHistoryListContainer');
   if (modal) modal.classList.remove('hidden');
   if (container) container.innerHTML = '<div class="text-center py-6 text-gray-400 text-xs">正在連線查詢預約紀錄...</div>';
 
   try {
-    const bookings = await directSupabaseFetch(
-      `bookings?store_id=eq.${CURRENT_STORE_ID}&customer_phone=eq.${phone}&order=appointment_time.desc&limit=10`
-    );
+    const res = await supabaseRpc('public_booking_history', {
+      p_store_id: CURRENT_STORE_ID, p_phone: q.phone, p_name: q.name || null, p_line_uid: hasLine ? guestLineUid : null
+    });
+    const bookings = (res && res.verified) ? (res.bookings || []) : [];
 
-    if (!bookings || bookings.length === 0) {
+    if (!bookings.length) {
       container.innerHTML = `
         <div class="text-center py-8 text-xs text-brand-400 space-y-1.5">
           <i class="fa-regular fa-calendar-xmark text-3xl text-brand-300 block mb-1"></i>
-          <div class="font-bold text-brand-800">查無手機【${phone}】的預約紀錄</div>
-          <div class="text-[11px] text-gray-400">目前尚無預約或已全數結單歸檔。歡迎直接選取下方時段進行預約！</div>
+          <div class="font-bold text-brand-800">查無符合的預約紀錄</div>
+          <div class="text-[11px] text-gray-400">請確認手機與姓名和預約時填寫的一致。</div>
         </div>
       `;
       return;
     }
 
+    const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     container.innerHTML = bookings.map(b => {
       const d = new Date(b.appointment_time);
       const pad = n => String(n).padStart(2, '0');
@@ -5570,9 +5233,9 @@ async function openFrontCustomerHistoryModal() {
             </span>
             ${statusBadge}
           </div>
-          <div class="text-[11.5px] text-brand-800">預約項目：<b>${b.service_names || '門市服務'}</b></div>
+          <div class="text-[11.5px] text-brand-800">預約項目：<b>${escapeHtml(b.service_names || '門市服務')}</b></div>
           <div class="text-[10.5px] text-brand-500 font-mono flex justify-between border-t border-brand-100 pt-1">
-            <span>專員：${b.staff_name || '不指定'}</span>
+            <span>專員：${escapeHtml(b.staff_name || '不指定')}</span>
             <span>預算：NT$ ${Number(b.final_price || b.price || 0).toLocaleString()} 元</span>
           </div>
         </div>
@@ -5588,39 +5251,7 @@ function closeFrontCustomerHistoryModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-  // 在前台頁面載入時初始化 LIFF
-let customerLineUid = "";
-let customerLineName = "";
-
-window.addEventListener("DOMContentLoaded", async () => {
-  if (typeof liff !== "undefined") {
-    try {
-      await liff.init({ liffId: "您的LIFF-ID" }); // 填入 Line Console 建立之 LIFF ID
-      if (liff.isLoggedIn()) {
-        const profile = await liff.getProfile();
-        customerLineUid = profile.userId;       // 自動取得 U 開頭 UID
-        customerLineName = profile.displayName; // 自動取得 LINE 暱稱
-        
-        // 若表單有 LINE 暱稱輸入框，自動填入
-        const lineInput = document.getElementById("cust-line");
-        if (lineInput && !lineInput.value) lineInput.value = customerLineName;
-      }
-    } catch (e) {
-      console.warn("LIFF 初始化略過 (非 LINE 環境打開):", e);
-    }
-  }
-});
-
-// 送單時將 customerLineUid 一併存入 payload
-function getBookingPayload() {
-  return {
-    customer_name: document.getElementById("cust-name").value.trim(),
-    customer_phone: document.getElementById("cust-phone").value.trim(),
-    line_user_id: customerLineUid, // 🌟 關鍵：全系統自動認客的核心欄位
-    line_name: customerLineName || document.getElementById("cust-line")?.value || "",
-    // ... 其他欄位保持不變
-  };
-}
+  // （LIFF 初始化已統一在 resolveStoreIdAndInitLiff）
 
   // ========================================================
 // 【智慧計算】動態計算專員近期可約空檔（接入前台 db 資料結構）
@@ -5746,167 +5377,7 @@ function selectQuickSlotDirect(dateSlash, timeStr) {
   });
 }
 
-  // ==========================================
-// 預約送單核心函式（修復 sCfg 報錯，買斷/訂閱雙模兼容）
-// ==========================================
-async function submitBooking() {
-  const mustAgree = (backendData.settings?.enable_rule_agreement !== false);
-const isChecked = document.getElementById('agree-rules-checkbox')?.checked;
-
-  // 如果後台有開啟強制勾選，但客人沒打勾，直接擋下彈窗提示
-if (mustAgree && !isChecked) {
-  return Swal.fire({
-    title: '請先閱讀規範',
-    text: '送出預約前，請勾選同意門市規範事項！',
-    icon: 'warning',
-    confirmButtonColor: '#8C7355'
-    });
-  } // 👈 補齊這個大括號！
-  // 🌟【關鍵修復 1】：安全提取當前門市設定 sCfg，杜絕 Can't find variable: sCfg 崩潰
-  const sCfg = window.storeSettings || (window.storeData && window.storeData.settings) || (typeof backendData !== 'undefined' && backendData.settings) || {};
-  const sInfo = window.currentStore || (window.storeData && window.storeData.storeInfo) || (typeof backendData !== 'undefined' && backendData.storeInfo) || {};
-
-  // 1. 取得表單欄位資料
-  const name = (document.getElementById('booking-name')?.value || '').trim();
-  const phone = (document.getElementById('booking-phone')?.value || '').trim().replace(/\D/g, '');
-  const date = document.getElementById('booking-date')?.value || '';
-  const time = document.getElementById('booking-time')?.value || '';
-  const notes = (document.getElementById('booking-notes')?.value || '').trim();
-
-  if (!name || !phone) {
-    return Swal.fire('請填寫完整資訊', '顧客姓名與手機號碼為必填欄位！', 'warning');
-  }
-  if (!date || !time) {
-    return Swal.fire('請選擇時段', '請選取預約日期與進場時間！', 'warning');
-  }
-
-  // 取得所選服務項目與金額
-  const selectedServices = getSelectedServices(); // 依前台取得項目之函式
-  if (!selectedServices || selectedServices.length === 0) {
-    return Swal.fire('請選擇項目', '請至少勾選一項施作服務項目！', 'warning');
-  }
-
-  const serviceNames = selectedServices.map(s => s.name).join(', ');
-  const totalPrice = selectedServices.reduce((sum, s) => sum + Number(s.price || 0), 0);
-
-  Swal.fire({
-    title: '正在傳送預約申請...',
-    text: '請稍候，系統正在為您登記排程...',
-    allowOutsideClick: false,
-    didOpen: () => Swal.showLoading()
-  });
-
-  try {
-    if (guestLineUid) {
-  directSupabasePatch('customers', `store_id=eq.${CURRENT_STORE_ID}&phone=eq.${phoneVal}`, {
-    line_user_id: guestLineUid
-  }).catch(() => {});
-}
-    // 2. 構建預約資料 Payload
-    const bookingPayload = {
-      store_id: CURRENT_STORE_ID,
-      customer_name: name,
-      customer_phone: phone,
-      service_names: serviceNames,
-      line_user_id: guestLineUid,
-      price: totalPrice,
-      final_price: totalPrice,
-      appointment_time: `${date.replace(/\//g, '-')}T${time}:00+08:00`,
-      status: (sCfg.enable_audit_booking === false) ? '已確認' : '待確認',
-      notes: notes,
-      customer_type: 'new'
-    };
-
-    // 寫入 Supabase 資料表
-    const insertRes = await directSupabaseUpsert('bookings', bookingPayload, 'id');
-    const newBookingId = (Array.isArray(insertRes) && insertRes[0]) ? insertRes[0].id : (insertRes ? insertRes.id : null);
-
-    // ----------------------------------------------------
-    // 🌟【關鍵修復 2】：背景非同步通知（即使外部連線異常，預約依然 100% 成功）
-    // ----------------------------------------------------
-    
-    // A. 業主個人 LINE 預約通報
-    const ownerLineToken = sCfg.line_channel_token || sInfo.line_channel_token;
-    const ownerLineUid = sCfg.owner_line_uid || sInfo.owner_line_uid;
-    const isOwnerPushEnabled = (sCfg.enable_owner_line_push !== false);
-
-    if (ownerLineToken && ownerLineUid && isOwnerPushEnabled) {
-      fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "sendLinePushProxy",
-          token: ownerLineToken,
-          to: ownerLineUid,
-          cardType: "ownerNewBooking",
-          themeKey: sCfg.line_card_theme || "latte",
-          data: {
-            bookingId: newBookingId,
-            name: name,
-            phone: phone,
-            date: date,
-            time: time,
-            service: serviceNames,
-            price: totalPrice,
-            storeId: CURRENT_STORE_ID
-          }
-        })
-      }).catch(err => console.warn("LINE 通報背景略過:", err));
-    }
-
-    // B. 買斷版特定試算表同步（僅在有設定試算表時才觸發，一般訂閱版/無試算表店家自動跳過）
-    const gasUrl = sCfg.sheets_gas_url;
-    const sheetId = sCfg.sheets_spreadsheet_id;
-    const isSheetsEnabled = (sCfg.enable_sheets_sync === true);
-
-    if (isSheetsEnabled && gasUrl && sheetId) {
-      fetch(gasUrl, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "syncBookingToSheet",
-          store_id: CURRENT_STORE_ID,
-          store_name: sInfo.store_name || sCfg.display_title || "門市預約",
-          spreadsheet_id: sheetId,
-          date: date.replace(/-/g, '/'),
-          time: time,
-          customer_name: name,
-          phone: phone,
-          service_name: serviceNames,
-          final_price: totalPrice,
-          status: bookingPayload.status,
-          notes: notes
-        })
-      }).catch(err => console.warn("試算表同步背景略過:", err));
-    }
-
-    // 3. 送單成功彈窗提示
-    Swal.fire({
-      title: '🎉 預約申請已成功送出！',
-      html: `
-        <div class="text-left text-xs bg-amber-50/80 p-3.5 rounded-2xl border border-amber-200 text-amber-950 space-y-1.5 leading-relaxed font-sans">
-          <div>• 顧客姓名：<b>${name}</b></div>
-          <div>• 預約時段：<b>${date} ${time}</b></div>
-          <div>• 預約項目：<b>${serviceNames}</b></div>
-          <div class="pt-1 text-[11px] text-amber-800 border-t border-amber-200">
-            店家審核確認後，將透過簡訊或 LINE 與您確認排程！
-          </div>
-        </div>
-      `,
-      icon: 'success',
-      confirmButtonText: '確定',
-      confirmButtonColor: '#8C7355'
-    }).then(() => {
-      // 重置表單或回到頂部
-      window.location.reload();
-    });
-
-  } catch (err) {
-    console.error("預約送單失敗:", err);
-    Swal.fire('預約傳送失敗', err.message || '請檢查網路連線或稍後再試', 'error');
-  }
-}
+  // （舊版 submitBooking() 未被使用且會把 LINE Token 留在前台，已移除；實際送單請見 bookForm.onsubmit）
 
   // ==========================================
 // 動態聯繫業主官方 LINE（自動適配 KEMI 或任何店家）
@@ -5957,5 +5428,3 @@ window.addEventListener('hashchange', checkUrlHashAndOpenQuery);
 </script>
 </body>
 </html>
-
-
