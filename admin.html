@@ -46,6 +46,8 @@
       border: none !important;
     }
     .swal2-confirm:hover { background-color: #7A6246 !important; }
+    .swal2-checkbox input[type="checkbox"] { accent-color: #8C7355 !important; }
+    .swal2-checkbox span { color: #3D3126 !important; }
     .swal2-cancel, .swal2-styled.swal2-cancel {
       background-color: #EBE5DF !important;
       color: #5C4B3C !important;
@@ -1344,11 +1346,11 @@ body.nav-hidden footer {
       </div>
 
       <!-- 升級方案（月繳 → 年繳 / 買斷） -->
-      <div id="plan-change-card" class="bg-white p-5 rounded-3xl border border-sky-200 shadow-sm space-y-3">
+      <div id="plan-change-card" class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-3">
         <div class="text-xs font-bold text-brand-900 flex items-center gap-1.5">
-          <i class="fa-solid fa-arrow-up-right-dots text-sky-600"></i> 升級方案（改年繳或一次買斷）
+          <i class="fa-solid fa-arrow-up-right-dots text-[#8C7355]"></i> 升級方案（改年繳或一次買斷）
         </div>
-        <div id="plan-change-pending" class="hidden p-3.5 bg-sky-50 rounded-2xl border border-sky-200 text-xs text-sky-950 space-y-2"></div>
+        <div id="plan-change-pending" class="hidden p-3.5 bg-brand-50 rounded-2xl border border-brand-200 text-xs text-brand-900 space-y-2"></div>
         <div id="plan-change-credit-tip" class="hidden p-3 bg-emerald-50 rounded-2xl border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed"></div>
         <div id="plan-change-options" class="space-y-2.5"></div>
         <p class="text-[11px] text-brand-400 leading-relaxed">※ 月繳開通 90 天內升級買斷，已繳月費全額折抵（每期 NT$680，最多 2 期 NT$1,360）。送出申請後會前往 PAYUNi 付款，確認款項後 1 個工作天內完成變更並寄信通知；變更前系統照常使用。原本的月繳扣款會由我們停止，不會重複收費。</p>
@@ -3510,8 +3512,15 @@ body.nav-hidden footer {
     
     const urlParams = new URLSearchParams(window.location.search);
 const CURRENT_ADMIN_TOKEN = urlParams.get('token') || null;
-// 移除寫死的測試 UUID，優先取網址 store_id、token 或本地暫存
-let CURRENT_STORE_ID = urlParams.get('store_id') || urlParams.get('token') || localStorage.getItem('zy_current_store_id') || '';
+// 只從網址取 store_id / token；裸網址不讀 localStorage，避免殘留進錯店
+const URL_STORE_KEY = urlParams.get('store_id') || urlParams.get('token') || '';
+let CURRENT_STORE_ID = '';
+if (URL_STORE_KEY) {
+  CURRENT_STORE_ID = URL_STORE_KEY;
+} else {
+  // 裸網址：清除殘留，讓鎖定畫面顯示「請使用開通信中的連結」
+  try { localStorage.removeItem('zy_current_store_id'); } catch(e){}
+}
 const CURRENT_STAFF_PARAM = urlParams.get('staff') || null;
 
 // ==========================================
@@ -3559,7 +3568,7 @@ async function adminRpc(fn, args = {}) {
 
 // 由網址的 token / store_id 找出門市（不再回傳任何密碼）
 async function resolveAdminStore() {
-  const key = urlParams.get('token') || urlParams.get('store_id') || localStorage.getItem('zy_current_store_id') || '';
+  const key = URL_STORE_KEY || '';
   if (!key) return null;
   const entry = await adminRpc('resolve_admin_entry', { p_key: key }).catch(() => null);
   if (entry && entry.store_id) {
@@ -14398,11 +14407,13 @@ function submitWish() {
 // 升級方案：月繳 → 年繳 / 買斷（不用重新下單，短網址與資料都保留）
 // ========================================================
 const PAYUNI_PLAN_LINKS = {
-  yearly:     'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/9fMi15VUxEnLZDsKltvkC',
-  beauty_std: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/W8nUveHG9TVTGR26tpvRJ',
-  beauty_flg: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tHnV0jVyu4FSJFgY7LFP0',
-  pet_std:    'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/qzzUpgzvYbnLI9VvwzgoX',
-  pet_flg:    'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/fXWKmVlymb3BHnHMZkZVU'
+  yearly:       'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/9fMi15VUxEnLZDsKltvkC',
+  beauty_basic: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/kG7SfCGKG04putlfuij60',
+  beauty_std:   'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/W8nUveHG9TVTGR26tpvRJ',
+  beauty_flg:   'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tHnV0jVyu4FSJFgY7LFP0',
+  pet_basic:    'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/owqylKULE1pO1oPTWriUF',
+  pet_std:      'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/qzzUpgzvYbnLI9VvwzgoX',
+  pet_flg:      'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/fXWKmVlymb3BHnHMZkZVU'
 };
 // 月繳升級買斷的「折抵後金額」收款連結（PAYUNi 一頁收款）。
 // 1360 = 已繳 2 期；680 = 只繳 1 期。留空的組合會改成開官方 LINE，由客服傳付款連結。
@@ -14412,7 +14423,7 @@ const PAYUNI_CREDIT_LINKS = {
   pet_std:    { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/dVSUa8oneUF31yxxaS3Z5', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/Iy8uarskqZtgcuemqteR6' },  // 13,440 / 14,120
   pet_flg:    { 1360: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/tEvLRV1atTuP0PHxrVPlD', 680: 'https://api.payuni.com.tw/api/uop/receive_info/2/1/U072882813/nTAwIg8egJBF5Mtoim169' }                                                                                       // 19,440 / 20,120
 };
-const PLAN_CHANGE_NAMES = { yearly: '年度旗艦方案', beauty_std: '美業標準買斷版', beauty_flg: '美業全配買斷版', pet_std: '寵美標準買斷版', pet_flg: '寵美全配買斷版' };
+const PLAN_CHANGE_NAMES = { yearly: '年度旗艦方案', beauty_basic: '美業基本買斷版', beauty_std: '美業標準買斷版', beauty_flg: '美業全配買斷版', pet_basic: '寵美基本買斷版', pet_std: '寵美標準買斷版', pet_flg: '寵美全配買斷版' };
 let planChangeQuote = null;
 
 function planChangePayLink(key, credit) {
@@ -14430,7 +14441,7 @@ async function renderPlanChangeCard() {
   try { planChangeQuote = await adminRpc('plan_change_quote'); } catch (e) { planChangeQuote = null; }
   const q = planChangeQuote || { credit: 0, options: [] };
   const fmt = n => 'NT$ ' + Number(n || 0).toLocaleString();
-  const notes = { yearly: '一次付清一年，比月繳省 NT$1,560', std: '儲值金、包卡、契約簽署、LINE 推播，永久使用', flg: '全部進階模組，永久使用' };
+  const notes = { yearly: '一次付清一年，比月繳省 NT$1,560', basic: '基本預約功能，永久使用', std: '儲值金、包卡、契約簽署、LINE 推播，永久使用', flg: '全部進階模組，永久使用' };
 
   const tip = document.getElementById('plan-change-credit-tip');
   if (tip) {
@@ -14449,7 +14460,7 @@ async function renderPlanChangeCard() {
         <div class="text-[11px] text-brand-500 mt-0.5">${notes[o.target] || ''}</div>
         <div class="font-black text-sm mt-0.5 font-mono ${o.credit ? 'text-emerald-700' : 'text-brand-600'}">${o.credit ? `<s class="text-brand-300 font-normal">${fmt(o.price)}</s> ${fmt(o.amount)}` : fmt(o.price)}</div>
       </div>
-      <button type="button" onclick="requestPlanChange('${o.target}')" class="px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-xl font-bold shadow-xs transition shrink-0">申請升級</button>
+      <button type="button" onclick="requestPlanChange('${o.target}')" class="px-4 py-2 bg-[#8C7355] hover:bg-[#7A6246] text-white rounded-xl font-bold shadow-xs transition shrink-0">申請升級</button>
     </div>`).join('') || '<p class="text-[11px] text-brand-400">暫時無法讀取方案資訊，請重新整理頁面。</p>';
 
   const pend = document.getElementById('plan-change-pending');
@@ -14458,11 +14469,11 @@ async function renderPlanChangeCard() {
       const link = planChangePayLink(st.pending_change_plan, st.pending_change_credit);
       pend.classList.remove('hidden');
       pend.innerHTML = `<div class="font-bold">⏳ 已申請變更為「${PLAN_CHANGE_NAMES[st.pending_change_plan] || st.pending_change_plan}」，應付 ${fmt(st.pending_change_amount)}${st.pending_change_credit ? `（已折抵 ${fmt(st.pending_change_credit)}）` : ''}</div>
-        <div class="text-[11px] text-sky-800">付款完成後等待客服確認即可；變更完成會寄信通知您。</div>
+        <div class="text-[11px] text-brand-600">付款完成後等待客服確認即可；變更完成會寄信通知您。</div>
         <div class="flex gap-2 pt-1">
-          ${link ? `<button type="button" onclick="window.open('${link}','_blank')" class="px-3 py-1.5 bg-sky-700 text-white rounded-xl font-bold">前往付款</button>`
+          ${link ? `<button type="button" onclick="window.open('${link}','_blank')" class="px-3 py-1.5 bg-[#8C7355] text-white rounded-xl font-bold">前往付款</button>`
                  : `<button type="button" onclick="openPlanChangeLine()" class="px-3 py-1.5 bg-[#06C755] text-white rounded-xl font-bold">LINE 取得付款連結</button>`}
-          <button type="button" onclick="cancelPlanChange()" class="px-3 py-1.5 bg-white border border-sky-300 text-sky-800 rounded-xl font-bold">取消申請</button>
+          <button type="button" onclick="cancelPlanChange()" class="px-3 py-1.5 bg-white border border-brand-300 text-brand-800 rounded-xl font-bold">取消申請</button>
         </div>`;
     } else {
       pend.classList.add('hidden'); pend.innerHTML = '';
@@ -14516,7 +14527,7 @@ async function requestPlanChange(target) {
       ${target !== 'yearly' ? '<div>• 買斷後永久使用，不再有到期日。</div>' : '<div>• 年繳到期日會從目前到期日再往後延一年。</div>'}
       ${planChangeInvoiceHtml(q.invoice)}
     </div>`,
-    showCancelButton: true, confirmButtonText: '送出申請並前往付款', cancelButtonText: '再想想', confirmButtonColor: '#0369A1',
+    showCancelButton: true, confirmButtonText: '送出申請並前往付款', cancelButtonText: '再想想', confirmButtonColor: '#8C7355',
     preConfirm: () => { const inv = readPlanChangeInvoice(); if (typeof inv === 'string') { Swal.showValidationMessage(inv); return false; } return inv; }
   });
   if (!c.isConfirmed) return;
