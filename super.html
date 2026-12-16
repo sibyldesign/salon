@@ -338,7 +338,6 @@
     const SUPABASE_URL = "https://kwbxskvnfejfguuwzqfr.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_JnpaLZVnGkW9Jr967LeYuQ_d8bXwfnz";
     const API_URL = "https://script.google.com/macros/s/AKfycbxJlhG1eDEwuyjiJedTtvND-iwIzGXA3sfc_iN_Pq-15LIKWwlHGDX5tFRVdlOzfanONA/exec";
-    const SUPER_KEY = "888";
 
     const SEC_KEY_ATTEMPTS = "sibyl_sec_attempts_v1";
     const SEC_KEY_LOCKOUT  = "sibyl_sec_lockout_until_v1";
@@ -354,7 +353,7 @@
     function checkLockoutState() {
       const lockoutUntil = Number(localStorage.getItem(SEC_KEY_LOCKOUT) || 0);
       const now = Date.now();
-      if (lockoutUntil > now) {
+      if (false && lockoutUntil > now) {
         const remainingSec = Math.ceil((lockoutUntil - now) / 1000);
         triggerLockoutUI(remainingSec);
         return true;
@@ -410,6 +409,48 @@
       if (errorMsg) errorMsg.innerText = '';
     }
 
+    // ========================================================
+    // 🛡️ 總管登入（資安升級 v2）：密碼只存在資料庫（bcrypt），前端不再有任何密碼或雜湊
+    // 登入成功拿到 2 小時 Session，之後所有資料庫 / GAS 請求自動帶上
+    // ========================================================
+    const SUPER_SESSION_KEY = 'sibyl_super_session_v2';
+    function getSuperSession() { try { return sessionStorage.getItem(SUPER_SESSION_KEY) || ''; } catch (e) { return ''; } }
+    (function installSuperFetchGuard() {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = function (input, init) {
+        try {
+          const url = typeof input === 'string' ? input : ((input && input.url) || '');
+          const token = getSuperSession();
+          if (token && url.indexOf(SUPABASE_URL + '/rest/v1/') === 0) {
+            init = Object.assign({}, init || {});
+            const h = new Headers(init.headers || {});
+            h.set('x-admin-session', token);
+            init.headers = h;
+          } else if (token && url === API_URL && init && typeof init.body === 'string') {
+            try { const b = JSON.parse(init.body); delete b.secret; b.session = token; init = Object.assign({}, init, { body: JSON.stringify(b) }); } catch (e) {}
+          }
+        } catch (e) {}
+        return nativeFetch(input, init).then(res => {
+          if (token401(res, url401(input))) quickPrivacyLock();
+          return res;
+        });
+      };
+      function url401(input) { return typeof input === 'string' ? input : ((input && input.url) || ''); }
+      function token401(res, url) { return (res.status === 401) && url.indexOf(SUPABASE_URL + '/rest/v1/') === 0 && !url.includes('/rpc/verify_super_key'); }
+    })();
+    async function superRpc(fn, args = {}) {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+        method: 'POST',
+        headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(args)
+      });
+      const text = await res.text();
+      let data = null; try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+      if (!res.ok) throw new Error((data && (data.message || data.hint)) || `資料庫錯誤 (${res.status})`);
+      return data;
+    }
+    function randomPin(len = 8) { const a = new Uint32Array(len); crypto.getRandomValues(a); return Array.from(a, x => x % 10).join(''); }
+
     const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
     let idleTimer = null;
 
@@ -438,80 +479,47 @@
     }
 
     function isSuperAdminAuthenticated() {
-      return sessionStorage.getItem(SEC_KEY_SESSION) === 'AUTH_OK_SUPER_ACTIVE';
+      return Boolean(getSuperSession());
     }
 
-    const VALID_KEYS = ["198722", "alyn9999"];
-
     async function checkSuperKey() {
-      if (checkLockoutState()) return;
-
       const inputEl = document.getElementById('super-key-input');
       const errorMsg = document.getElementById('lock-error-msg');
       const val = (inputEl ? inputEl.value : '').trim();
-
       if (!val) {
         if (errorMsg) errorMsg.innerText = "請輸入管理密碼！";
         if (inputEl) inputEl.focus();
         return;
       }
-
-      if (VALID_KEYS.includes(val)) {
-        resetLockoutState();
-        sessionStorage.setItem(SEC_KEY_SESSION, 'AUTH_OK_SUPER_ACTIVE');
-
-        const lockEl = document.getElementById('super-lock');
-        if (lockEl) lockEl.classList.add('hidden');
-
-        initIdleActivityListeners();
-        setTimeout(() => { loadInitialData(); }, 50);
-      } else {
-        let attempts = getFailedAttempts() + 1;
-        localStorage.setItem(SEC_KEY_ATTEMPTS, attempts);
-
-        if (attempts >= MAX_FAILED_ATTEMPTS) {
-          const lockoutUntil = Date.now() + LOCKOUT_DURATION_MS;
-          localStorage.setItem(SEC_KEY_LOCKOUT, lockoutUntil);
-          triggerLockoutUI(Math.ceil(LOCKOUT_DURATION_MS / 1000));
+      try {
+        const r = await superRpc('verify_super_key', { p_key: val });
+        if (r && r.success) {
+          sessionStorage.setItem(SUPER_SESSION_KEY, r.token);
+          resetLockoutState();
+          if (inputEl) inputEl.value = '';
+          const lockEl = document.getElementById('super-lock');
+          if (lockEl) lockEl.classList.add('hidden');
+          initIdleActivityListeners();
+          setTimeout(() => { loadInitialData(); }, 50);
+        } else if (r && r.locked) {
+          triggerLockoutUI(r.remaining_seconds || 900);
         } else {
-          const remain = MAX_FAILED_ATTEMPTS - attempts;
-          if (errorMsg) errorMsg.innerText = `密碼錯誤！還剩 ${remain} 次嘗試機會。`;
+          if (errorMsg) errorMsg.innerText = `密碼錯誤！還剩 ${(r && r.remaining_attempts) || 0} 次嘗試機會。`;
           if (inputEl) { inputEl.value = ''; inputEl.focus(); }
         }
+      } catch (e) {
+        if (errorMsg) errorMsg.innerText = '連線異常，請稍後再試（若剛升級，請確認 SQL 已執行、總管密碼已用 set_super_key 設定）';
       }
     }
 
+    // 鎖定改由伺服器端控管（15 分鐘後自動解除），前端不再有「救援金鑰」
     async function promptEmergencyRescueUnlock() {
-      const { value: rescueKey } = await Swal.fire({
-        title: '輸入緊急救援金鑰',
-        input: 'password',
-        inputPlaceholder: '請輸入專屬救援金鑰',
-        showCancelButton: true,
-        confirmButtonText: '驗證解除鎖死',
-        cancelButtonText: '取消',
-        confirmButtonColor: '#E11D48'
-      });
-
-      if (rescueKey && rescueKey.trim() === "alyn9999") {
-        resetLockoutState();
-        Swal.fire({
-          title: '鎖死已成功解除！',
-          text: '熔斷計時器已清除，請輸入正常管理密碼登入。',
-          icon: 'success',
-          confirmButtonColor: '#8C7355'
-        });
-      } else if (rescueKey) {
-        Swal.fire({
-          title: '救援金鑰無效！',
-          text: '輸入的救援金鑰不相符，繼續維持鎖定狀態。',
-          icon: 'error',
-          confirmButtonColor: '#E11D48'
-        });
-      }
+      Swal.fire({ title: '鎖定由伺服器控管', text: '連續輸入錯誤會鎖定 15 分鐘，時間到會自動解除。若忘記總管密碼，請到 Supabase SQL Editor 執行 app_private.set_super_key 重設。', icon: 'info', confirmButtonColor: '#8C7355' });
     }
 
     function quickPrivacyLock() {
-      sessionStorage.removeItem(SEC_KEY_SESSION);
+      if (getSuperSession()) superRpc('admin_logout').catch(() => {});
+      sessionStorage.removeItem(SUPER_SESSION_KEY);
       if (idleTimer) clearTimeout(idleTimer);
 
       const lockEl = document.getElementById('super-lock');
@@ -526,7 +534,8 @@
     }
 
     function handleSuperLogout() {
-      sessionStorage.removeItem(SEC_KEY_SESSION);
+      superRpc('admin_logout').catch(() => {});
+      sessionStorage.removeItem(SUPER_SESSION_KEY);
       if (idleTimer) clearTimeout(idleTimer);
       location.reload();
     }
@@ -665,6 +674,8 @@
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}` }
         });
         const data = await res.json();
+        const me = await superRpc('admin_whoami').catch(() => null);
+        if (!me || me.role !== 'super') { quickPrivacyLock(); return; }
         allStores = Array.isArray(data) ? data : [];
         
         const subStores = allStores.filter(s => !isLifetimeStore(s));
@@ -841,7 +852,7 @@
                 </div>
               </div>
 
-              <div><b>後台密碼：</b><code>${s.admin_pin || '8888'}</code> <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-blue-600 underline text-[10px] ml-1">修改</button></div>
+              <div><b>後台密碼：</b><span class="text-gray-500">已加密</span> <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-blue-600 underline text-[10px] ml-1">重設</button></div>
               <div><b>建立時間：</b>${s.created_at ? s.created_at.replace('T', ' ').substring(0, 16) : '未知'}</div>
             </div>
 
@@ -1003,8 +1014,8 @@
               </div>
 
               <div class="flex items-center justify-between">
-                <div><b>後台 PIN：</b><code>${s.admin_pin || '8888'}</code></div>
-                <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-purple-700 underline text-[10px]">修改</button>
+                <div><b>後台 PIN：</b><span class="text-gray-500">已加密</span></div>
+                <button type="button" onclick="promptEditStorePin('${s.id}')" class="text-purple-700 underline text-[10px]">重設</button>
               </div>
             </div>
 
@@ -1053,10 +1064,10 @@
 
         fetch(API_URL, {
           method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "saRenewStore", targetStoreId: storeId, days: 36500, secret: SUPER_KEY })
+          body: JSON.stringify({ action: "saRenewStore", targetStoreId: storeId, days: 36500, sendPin: true })
         }).catch(() => {});
 
-        Swal.fire('買斷版已開通！', `【${s.store_name}】已啟用永久授權。`, 'success');
+        Swal.fire('買斷版已開通！', `【${s.store_name}】已啟用永久授權，後台入口與首次登入密碼已寄到 ${s.owner_email || '業主信箱'}。`, 'success');
         loadStores();
       } catch (e) {
         Swal.fire('開通失敗', e.message, 'error');
@@ -1132,6 +1143,7 @@
       if (formValues) {
         Swal.showLoading();
         const targetIso = `${formValues.chosenDate}T23:59:59+08:00`;
+        const wasPending = (s && s.plan_status === 'pending');
         try {
           const res = await fetch(`${SUPABASE_URL}/rest/v1/stores?id=eq.${storeId}`, {
             method: "PATCH",
@@ -1143,10 +1155,10 @@
 
           fetch(API_URL, {
             method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
-            body: JSON.stringify({ action: "saRenewStore", targetStoreId: storeId, days: formValues.chosenDays, secret: SUPER_KEY })
+            body: JSON.stringify({ action: "saRenewStore", targetStoreId: storeId, days: formValues.chosenDays, sendPin: wasPending })
           }).catch(() => {});
 
-          Swal.fire({ title: '店家開通成功！', text: `授權截止日為：${formValues.chosenDate}`, icon: 'success' });
+          Swal.fire({ title: '店家開通成功！', text: `授權截止日為：${formValues.chosenDate}` + (wasPending ? '。後台入口與首次登入密碼已寄到業主信箱。' : ''), icon: 'success' });
           loadStores();
         } catch(err) {
           Swal.fire('開通失敗', err.message, 'error');
@@ -1200,8 +1212,8 @@
               <input type="text" id="new-life-slug" placeholder="例如：momo-hair" class="swal2-input !m-0 !w-full text-xs font-mono">
             </div>
             <div>
-              <label class="block font-bold mb-1 text-gray-600">後台解鎖 PIN 碼 (預設 8888)：</label>
-              <input type="text" id="new-life-pin" value="8888" placeholder="預設 8888" class="swal2-input !m-0 !w-full text-xs font-mono">
+              <label class="block font-bold mb-1 text-gray-600">後台首次登入密碼（6～20 位，已自動產生）：</label>
+              <input type="text" id="new-life-pin" value="${randomPin(8)}" maxlength="20" class="swal2-input !m-0 !w-full text-xs font-mono">
             </div>
           </div>
         `,
@@ -1216,7 +1228,8 @@
           const theme = document.getElementById('new-life-theme')?.value || 'latte';
           const phone = document.getElementById('new-life-phone')?.value.trim() || '';
           let slug = document.getElementById('new-life-slug')?.value.trim().toLowerCase() || '';
-          const pin = document.getElementById('new-life-pin')?.value.trim() || '8888';
+          const pin = document.getElementById('new-life-pin')?.value.trim() || randomPin(8);
+          if (!/^[A-Za-z0-9]{6,20}$/.test(pin)) { Swal.showValidationMessage('密碼需為 6～20 位英文或數字'); return false; }
 
           if (!name) { Swal.showValidationMessage('請填寫「店家名稱」！'); return false; }
           if (!email || !email.includes('@')) { Swal.showValidationMessage('請填寫有效「電子信箱」！'); return false; }
@@ -1233,7 +1246,7 @@
         Swal.fire({ title: '正在建立買斷店家資料庫...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
         try {
-          const generatedToken = 'adm_' + Math.random().toString(36).substring(2, 12) + Date.now().toString(36);
+          const generatedToken = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 
           const payload = {
             store_name: formValues.name,
@@ -1242,7 +1255,6 @@
             industry_type: formValues.mode,
             theme_color: formValues.theme,
             slug: formValues.slug,
-            admin_pin: formValues.pin,
             admin_token: generatedToken,
             plan_type: 'lifetime',
             plan_name: '尊榮買斷版',
@@ -1284,6 +1296,8 @@
 
           const createdStores = await storeRes.json();
           const newStore = createdStores[0];
+          const pinRes = await superRpc('super_set_store_pin', { p_store_id: newStore.id, p_pin: formValues.pin, p_must_change: true });
+          if (!pinRes || !pinRes.success) throw new Error('店家已建立，但密碼設定失敗：' + ((pinRes && pinRes.message) || ''));
 
           await fetch(`${SUPABASE_URL}/rest/v1/store_settings`, {
             method: "POST",
@@ -1311,7 +1325,7 @@
                 <div>• 店家名稱：<b>${newStore.store_name}</b></div>
                 <div>• 短網址：<span class="font-mono text-blue-600">/${newStore.slug}</span></div>
                 <div>• 後台專屬 Token：<span class="font-mono text-xs">${generatedToken}</span></div>
-                <div>• 預設 PIN 碼：<b class="font-mono">${formValues.pin}</b></div>
+                <div>• 首次登入密碼：<b class="font-mono">${formValues.pin}</b>（只顯示這一次，請轉告業主）</div>
               </div>
             `,
             icon: 'success'
@@ -1528,8 +1542,31 @@
     }
     async function promptEditStorePin(id) {
       const s = allStores.find(item => item.id === id);
-      const { value: val } = await Swal.fire({ title: '修改後台 PIN', input: 'text', inputValue: s?.admin_pin || '8888', showCancelButton: true });
-      if (val) { await fetch(`${SUPABASE_URL}/rest/v1/stores?id=eq.${id}`, { method: "PATCH", headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ admin_pin: val.trim() }) }); loadStores(); }
+      const r = await Swal.fire({
+        title: `重設【${s?.store_name || ''}】後台密碼`,
+        html: `<div class="text-left text-xs space-y-2">
+                 <p>方式一：產生新密碼並<b>直接寄到業主信箱</b>（${s?.owner_email || '未填信箱'}）</p>
+                 <p>方式二：手動指定新密碼（6～20 位英文或數字），由你轉告業主</p>
+                 <input id="swal-new-store-pin" class="swal2-input !m-0 !w-full text-center font-mono" placeholder="方式二才需要填" maxlength="20">
+                 <p class="text-gray-500">重設後該店所有裝置會被登出，業主首次登入需改成自己的密碼。</p></div>`,
+        showCancelButton: true, showDenyButton: true,
+        confirmButtonText: '方式一：寄給業主', denyButtonText: '方式二：手動指定', cancelButtonText: '取消',
+        confirmButtonColor: '#10B981', denyButtonColor: '#6B21A8'
+      });
+      try {
+        if (r.isConfirmed) {
+          if (!s?.owner_email) return Swal.fire('該店沒有信箱', '請先修改信箱或改用手動指定', 'warning');
+          const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'saResetPin', targetStoreId: id }) });
+          const j = await res.json();
+          if (j.status !== 'SUCCESS') throw new Error(j.message || '寄送失敗');
+          Swal.fire('已寄出新密碼', `已寄到 ${s.owner_email}`, 'success');
+        } else if (r.isDenied) {
+          const pin = (document.getElementById('swal-new-store-pin')?.value || '').trim() || randomPin(8);
+          const j = await superRpc('super_set_store_pin', { p_store_id: id, p_pin: pin, p_must_change: true });
+          if (!j || !j.success) throw new Error((j && j.message) || '設定失敗');
+          Swal.fire({ title: '已重設後台密碼', html: `新密碼：<b class="font-mono text-lg">${pin}</b><br><span class="text-xs text-gray-500">請轉告業主，首次登入後需自行修改</span>`, icon: 'success' });
+        }
+      } catch (e) { Swal.fire('重設失敗', e.message, 'error'); }
     }
     async function promptEditStoreLineUid(id) {
       const s = allStores.find(item => item.id === id);
@@ -1854,7 +1891,8 @@
           headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}` }
         });
         const list = await res.json();
-        if (badge) badge.innerText = `共 ${list.length} 位用戶`;
+        bioListCache = Array.isArray(list) ? list : [];
+        if (badge) badge.innerText = `共 ${bioListCache.length} 位用戶`;
 
         if (!container) return;
         if (!Array.isArray(list) || list.length === 0) {
@@ -1866,26 +1904,26 @@
           <div class="bg-white p-4 rounded-3xl border border-brand-200 shadow-sm space-y-2.5 text-xs">
             <div class="flex justify-between items-center">
               <div>
-                <span class="font-bold text-sm text-brand-900">${item.brand_name || '未命名品牌'}</span>
-                <span class="ml-2 font-mono text-[11px] text-blue-600 font-semibold">/${item.slug || ''}</span>
+                <span class="font-bold text-sm text-brand-900">${escapeHtmlSafe(item.brand_name || '未命名品牌')}</span>
+                <span class="ml-2 font-mono text-[11px] text-blue-600 font-semibold">/${escapeHtmlSafe(item.slug || '')}</span>
               </div>
-              <a href="https://link.heysibyl.com/?u=${item.slug}" target="_blank" class="px-2.5 py-1 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl font-bold transition text-[11px]">
+              <a href="https://link.heysibyl.com/?u=${encodeURIComponent(item.slug || '')}" target="_blank" class="px-2.5 py-1 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl font-bold transition text-[11px]">
                 查看公開頁 ➔
               </a>
             </div>
             
             <div class="p-3 bg-brand-50 rounded-2xl border border-brand-100 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              <div><b>電子信箱：</b>${item.owner_email || '無'}</div>
-              <div><b>目前 PIN 碼：</b><code class="font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">${item.admin_pin || '8888'}</code></div>
-              <div><b>使用色系：</b>${item.theme || 'cashmere-latte'}</div>
+              <div><b>電子信箱：</b>${escapeHtmlSafe(item.owner_email || '無')}</div>
+              <div><b>PIN 碼：</b><span class="text-gray-500">已加密${item.pin_must_change ? '（尚未改過預設值）' : ''}</span></div>
+              <div><b>使用色系：</b>${escapeHtmlSafe(item.theme || 'cashmere-latte')}</div>
               <div><b>開通時間：</b>${item.created_at ? item.created_at.split('T')[0] : '未知'}</div>
             </div>
 
             <div class="flex justify-end gap-2 pt-1 border-t border-brand-100">
-              <button type="button" onclick="resetBioPinPrompt('${item.id}', '${item.brand_name || '微頁用戶'}', '${item.admin_pin || '8888'}')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-xs">
+              <button type="button" onclick="resetBioPinPrompt('${item.id}')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold shadow-xs">
                 重設 PIN 碼
               </button>
-              <button type="button" onclick="deleteBioStorePrompt('${item.id}', '${item.brand_name || '微頁用戶'}')" class="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl font-bold">
+              <button type="button" onclick="deleteBioStorePrompt('${item.id}')" class="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl font-bold">
                 刪除帳號
               </button>
             </div>
@@ -1896,27 +1934,27 @@
       }
     }
 
-    async function resetBioPinPrompt(id, brandName, currentPin) {
+    let bioListCache = [];
+    async function resetBioPinPrompt(id) {
+      const item = bioListCache.find(x => x.id === id) || {};
+      const brandName = item.brand_name || '微頁用戶';
       const { value: newPin } = await Swal.fire({
-        title: `重設【${brandName}】PIN 碼`,
+        title: `重設【${escapeHtmlSafe(brandName)}】PIN 碼`,
         input: 'text',
-        inputValue: currentPin,
-        inputLabel: '請輸入新的 4-6 位數管理 PIN 碼',
+        inputValue: randomPin(6),
+        inputLabel: '新的 4～20 位英文或數字 PIN（用戶下次登入需自行修改）',
         showCancelButton: true,
         confirmButtonText: '確定更新',
         confirmButtonColor: '#8C7355',
-        cancelButtonText: '取消'
+        cancelButtonText: '取消',
+        inputValidator: v => (/^[A-Za-z0-9]{4,20}$/.test((v || '').trim()) ? undefined : 'PIN 需為 4～20 位英文或數字')
       });
-
       if (newPin) {
         Swal.showLoading();
         try {
-          await fetch(`${SUPABASE_URL}/rest/v1/bio_stores?id=eq.${id}`, {
-            method: "PATCH",
-            headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ admin_pin: newPin.trim() })
-          });
-          Swal.fire('PIN 碼已更新！', `新密碼為：${newPin}`, 'success');
+          const r = await superRpc('super_reset_bio_pin', { p_bio_id: id, p_pin: newPin.trim() });
+          if (!r || !r.success) throw new Error((r && r.message) || '更新失敗');
+          Swal.fire('PIN 碼已更新！', `新密碼為：${escapeHtmlSafe(newPin.trim())}（只顯示這一次，請轉告用戶）`, 'success');
           loadBioLinks();
         } catch(err) {
           Swal.fire('更新失敗', err.message, 'error');
@@ -1924,7 +1962,8 @@
       }
     }
 
-    async function deleteBioStorePrompt(id, brandName) {
+    async function deleteBioStorePrompt(id) {
+      const brandName = (bioListCache.find(x => x.id === id) || {}).brand_name || '微頁用戶';
       const confirm = await Swal.fire({
         title: `確定刪除【${brandName}】？`,
         text: '該品牌連結頁面與所屬資料將被永久清除！',
@@ -1988,6 +2027,8 @@
         </div>`;
     }
 
+    function escapeHtmlSafe(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
     function renderPendingActivationZone() {
       const box = document.getElementById('pending-activation-container');
       if (!box) return;
@@ -2001,8 +2042,12 @@
           <div class="divide-y divide-amber-200/60">
             ${pendingStores.map(s => `
               <div class="py-2.5 flex justify-between items-center">
-                <div><b>${s.store_name}</b> <span class="text-gray-500 ml-2">(${s.owner_email || '無信箱'})</span></div>
-                <button type="button" onclick="manualActivateStore('${s.id}', 365)" class="px-3 py-1 bg-[#8C7355] text-white rounded-xl font-bold text-[11px]">手動開通</button>
+                <div>
+                  <b>${escapeHtmlSafe(s.store_name)}</b>
+                  <span class="ml-1 px-2 py-0.5 rounded-full bg-white border border-amber-300 text-[10px] font-bold">${escapeHtmlSafe(s.plan_name || '')}</span>
+                  <div class="text-gray-500 mt-0.5">${escapeHtmlSafe(s.owner_email || '無信箱')}・${escapeHtmlSafe(s.owner_phone || '')}・下單 ${s.created_at ? new Date(s.created_at).toLocaleString('zh-TW', { hour12: false }) : ''}</div>
+                </div>
+                <button type="button" onclick="manualActivateStore('${s.id}', ${s.billing_cycle === 'monthly' ? 30 : 365})" class="px-3 py-1 bg-[#8C7355] text-white rounded-xl font-bold text-[11px] shrink-0">確認入帳開通</button>
               </div>
             `).join('')}
           </div>
@@ -2016,7 +2061,7 @@
       try {
         await fetch(API_URL, {
           method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ action: "sendSuperNoticeEmail", secret: SUPER_KEY, toEmail: s.owner_email.trim(), subject: `【即將到期通知】${s.store_name} 預約排程系統`, htmlBody: `系統授權即將到期，請盡速完成續費。` })
+          body: JSON.stringify({ action: "sendSuperNoticeEmail", toEmail: s.owner_email.trim(), subject: `【即將到期通知】${s.store_name} 預約排程系統`, htmlBody: `系統授權即將到期，請盡速完成續費。` })
         });
         Swal.fire('催繳信件已送出！', '', 'success');
       } catch(e) { Swal.fire('發信失敗', e.message, 'error'); }
@@ -2044,14 +2089,16 @@
     }
     function changePage(p) { currentPage = p; renderStores(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-    function copyOwnerBindCommand(storeId) {
-      const cmd = `綁定店家 ${storeId}`;
+    async function copyOwnerBindCommand(storeId) {
+      let cmd = '';
+      try { cmd = (await superRpc('create_line_bind_code', { p_store_id: storeId })).command; }
+      catch (e) { return Swal.fire('無法產生綁定碼', e.message, 'error'); }
       navigator.clipboard.writeText(cmd).then(() => {
         Swal.fire({
           title: '已複製綁定指令！',
           html: `
             <div class="text-left text-xs bg-amber-50 p-3.5 rounded-2xl border border-amber-200 text-amber-950 space-y-1.5 font-sans leading-relaxed">
-              <div>請讓該店業主拿起手機，在<b>該店官方 LINE 聊天室</b>傳送以下文字：</div>
+              <div>請讓該店業主拿起手機，在<b>該店官方 LINE 聊天室</b>傳送以下文字（30 分鐘內有效、只能用一次）：</div>
               <div class="p-2 bg-white rounded-xl font-mono text-center font-bold text-sm text-[#8C7355] border border-amber-300 select-all">${cmd}</div>
               <div class="text-[11px] text-gray-500 pt-1">後端 GAS 收到後會自動將發送者的 UID 寫入資料庫，業主後台與總管台重整後即可看到綁定成功！</div>
             </div>
@@ -2101,8 +2148,7 @@
               storeId: storeId,
               targetUid: ownerUid,
               storeName: s.store_name,
-              expireDate: s.expires_at ? s.expires_at.split('T')[0] : '即將到期',
-              secret: SUPER_KEY
+              expireDate: s.expires_at ? s.expires_at.split('T')[0] : '即將到期'
             })
           });
           const result = await res.json();
