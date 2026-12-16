@@ -990,6 +990,25 @@
 
     const SUPABASE_URL = "https://kwbxskvnfejfguuwzqfr.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_JnpaLZVnGkW9Jr967LeYuQ_d8bXwfnz";
+  // ===== 下單共用：讀取資料庫錯誤訊息 + 通知 GAS 寄「訂單已收到」信（買方 + 平台） =====
+  var ORDER_API_URL = "https://script.google.com/macros/s/AKfycbxJlhG1eDEwuyjiJedTtvND-iwIzGXA3sfc_iN_Pq-15LIKWwlHGDX5tFRVdlOzfanONA/exec";
+  async function readOrderRpcResult(res) {
+    var text = ''; try { text = await res.text(); } catch (e) {}
+    var data = null; try { data = text ? JSON.parse(text) : null; } catch (e) {}
+    if (res.ok && data && data.success) return data;
+    if (data && data.success === false && data.message) throw new Error(data.message);
+    if (res.status === 404 || (data && data.code === 'PGRST202')) throw new Error('開通服務暫時無法使用（系統升級中），請稍後再試或直接到官方 LINE @480kqjoj 告知，我們會人工協助開通。');
+    throw new Error((data && (data.message || data.hint)) || ('系統暫時忙碌（代碼 ' + res.status + '），請稍後再試；若持續發生，請到官方 LINE 告知。'));
+  }
+  function notifyOrderCreated(storeId) {
+    // 不擋付款流程：最多等 2.5 秒就前往付款頁
+    return Promise.race([
+      fetch(ORDER_API_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'orderCreated', storeId: storeId }) }).catch(function () {}),
+      new Promise(function (r) { setTimeout(r, 2500); })
+    ]);
+  }
+
     
     const PAYUNI_LINKS = {
       monthly: "https://api.payuni.com.tw/api/period/U072882813/T0xg8NuIJJZ",
@@ -1219,10 +1238,9 @@
             p_owner_line_name: buyerLineName, p_owner_line_uid: buyerLineUid || null
           })
         });
-        const result = res.ok ? await res.json() : null;
-        if (!result || !result.success) {
-          throw new Error((result && result.message) || "系統暫時忙碌或連線逾時，請稍後再試；若持續發生，請到官方 LINE 告知。");
-        }
+        const result = await readOrderRpcResult(res);
+        Swal.update({ title: '訂單已建立，正在前往安全付款頁...' });
+        await notifyOrderCreated(result.store_id);
 
         const targetPayUrl = PAYUNI_LINKS[planChoice] || PAYUNI_LINKS.monthly;
         window.location.href = targetPayUrl;
