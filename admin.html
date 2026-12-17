@@ -2226,20 +2226,56 @@ body.nav-hidden footer {
       <button type="button" onclick="connectStoreLineFlow('lt')" class="w-full mt-1 py-2.5 bg-[#8C7355] hover:bg-brand-800 text-white rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-plug-circle-bolt"></i> 一鍵連線並自動設定 Webhook</button>
       <div id="lt-line-connect-status" class="hidden text-[11px] rounded-xl p-2.5 mt-1 leading-relaxed"></div>
       <details class="text-[11px] text-brand-600 mt-1">
-        <summary class="cursor-pointer font-bold">還沒有 Token？點我看怎麼取得（約 3 分鐘）</summary>
-        <ol class="list-decimal list-inside mt-1.5 space-y-1 bg-brand-50 p-2.5 rounded-xl">
-          <li>手機或電腦打開「LINE 官方帳號管理後台」→ 設定 → Messaging API → 啟用</li>
-          <li>同一頁「回應設定」：回應模式選「Bot」、關閉「自動回應訊息」</li>
-          <li>到 LINE Developers 的 Messaging API 頻道 → 最下方「Channel access token（long-lived）」→ 發行 → 複製貼到上面欄位</li>
-          <li>按「一鍵連線並自動設定 Webhook」，系統會自動設好、不用自己貼網址</li>
-        </ol>
+        <summary class="cursor-pointer font-bold">還沒有 Token？點我看完整設定步驟（約 5 分鐘）</summary>
+        <div class="mt-1.5 space-y-2 bg-brand-50 p-3 rounded-xl leading-relaxed text-brand-800">
+          <p>開始前請先準備：一個已經有的 <b>LINE 官方帳號</b>（沒有的話先到 LINE 官方帳號申請一個，免費），以及登入後台的密碼。</p>
+          <p>❗ 建議用電腦操作，比手機容易複製貼上。</p>
+          <p class="font-black text-brand-900 pt-1">第一部分：在 LINE 這邊準備（約 3 分鐘）</p>
+          <p>這段只做一次，在「LINE 官方帳號管理後台」與「LINE Developers」兩個網站進行。</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>登入 <a href="https://manager.line.biz" target="_blank" rel="noopener" class="underline text-[#8C7355] font-bold">LINE 官方帳號管理後台（manager.line.biz）</a>，選你的店家帳號。</li>
+            <li>右上角「設定」→「Messaging API」→ 按「啟用 Messaging API」，依提示建立（會要你選一個 Provider，隨便選或新建一個都可以）。</li>
+            <li>回到「設定」→「回應設定」：
+              <ul class="list-disc pl-4 mt-0.5">
+                <li>回應模式改成 <b>「Bot」</b>（手動聊天＋自動回應訊息）</li>
+                <li><b>關閉「自動回應訊息」</b>（不關的話，顧客傳訊息會被回兩次）</li>
+                <li>「加入好友的歡迎訊息」要不要開都可以</li>
+              </ul>
+            </li>
+            <li>回到剛剛建立的那個 Messaging API 下方「您可由 <a href="https://developers.line.biz/console" target="_blank" rel="noopener" class="underline text-[#8C7355] font-bold">LINE Developers Console</a> 進行其他設定」，點擊打開 LINE Developers（developers.line.biz/console），會用同一個 LINE 登入。</li>
+            <li>切到「Messaging API」分頁，捲到最下面「Channel access token（long-lived）」，按「發行」（Issue），把產生的一長串字元<b>全部複製起來</b>。</li>
+          </ol>
+          <p>這串 Token 就是下一步要貼的東西。它等於店裡 LINE 的鑰匙，不要傳給別人。</p>
+          <p class="font-black text-brand-900 pt-1">第二部分：後台一鍵連線（約 1 分鐘）</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>登入你的 Sibyl 後台，到「設定」找到「LINE 設定」區。</li>
+            <li>把剛剛複製的 Token 貼進「步驟 1. Channel Access Token」的框。</li>
+            <li>按<b>「一鍵連線並自動設定 Webhook」</b>。系統會自動幫你確認 Token、認出你的官方帳號、設好 Webhook 網址並測試。</li>
+          </ol>
+          <p>你會看到兩種結果：</p>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><b>綠色「已打通」</b> — 就完成了，直接跳到第三部分。</li>
+            <li><b>黃色「還差一個開關」</b> — Webhook 網址已經幫你填好了，只差最後一個開關：回 LINE Developers → 你的 Messaging API 頻道 →「Messaging API」分頁 → Webhook settings，把<b>「Use webhook」</b>打開（網址不用自己貼，系統已經填了）。打開後回後台再按一次「一鍵連線」確認變綠。</li>
+          </ul>
+          <p>設定完記得按後台的「儲存」。</p>
+          <p class="font-black text-brand-900 pt-1">第三部分：讓新預約通知傳到老闆的 LINE（約 1 分鐘）</p>
+          <p>這一步是告訴系統「新預約要通知誰」。</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>用老闆自己的個人 LINE，把店裡的官方帳號加為好友。</li>
+            <li>到 Sibyl 後台「LINE 設定」區，按「綁定碼」，會出現一組 6 位數字（30 分鐘內有效）。</li>
+            <li>用剛剛加好友的那支 LINE，在官方帳號的聊天室傳「綁定店家 123456」（改成畫面上那組數字）。</li>
+            <li>收到「✅ 已綁定」就完成，以後新預約和訂金回報都會推到這支 LINE。</li>
+          </ol>
+          <p>必須用店家自己的官方帳號傳；傳到別家店的官方帳號會被擋下來，這是防止被別人綁走。</p>
+        </div>
       </details>
     </div>
 
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-2">
-      <label class="block font-bold text-brand-900 text-xs">步驟 2. 接收通知的業主個人 LINE User ID (UID)：</label>
+      <label class="block font-bold text-brand-900 text-xs">步驟 2. 綁定老闆的 LINE（UID 會自動帶入，不用自己找）：</label>
+      <p class="text-[10.5px] text-brand-500 leading-relaxed">先用老闆的 LINE 加本店官方帳號好友 → 按「綁定碼」→ 把畫面上的指令傳到官方帳號聊天室，這裡就會自動填好。</p>
       <div class="flex gap-2">
-        <input type="text" id="lt-cfg-owner-line-uid" placeholder="貼上 U 開頭個人 ID" class="flex-1 p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none">
+        <input type="text" id="lt-cfg-owner-line-uid" placeholder="按右邊「綁定碼」後自動帶入" class="flex-1 p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none">
         <button type="button" onclick="generateLineBindCode()" class="px-3 py-2 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl text-xs font-bold transition shrink-0" title="用老闆的 LINE 傳綁定碼，自動填入 UID">綁定碼</button>
         <button type="button" onclick="testOwnerLinePush()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs shrink-0 flex items-center gap-1">
           <i class="fa-solid fa-paper-plane"></i> 測試推播
@@ -2760,7 +2796,7 @@ body.nav-hidden footer {
         <span class="text-[10px] text-brand-500">（連動：需同時開啟「預約審核機制」才生效。可直接於手機 LINE 點擊審核接單）</span>
       </div>
       <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
-        <input type="checkbox" id="cfg-toggle-line-one-click" class="sr-only peer" checked>
+        <input type="checkbox" id="cfg-toggle-line-one-click" class="sr-only peer" checked onchange="const m=document.getElementById('cfg-toggle-line-one-click-2'); if(m) m.checked=this.checked;">
         <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
       </label>
     </div>
@@ -2870,20 +2906,56 @@ body.nav-hidden footer {
       <button type="button" onclick="connectStoreLineFlow('')" class="w-full mt-1 py-2.5 bg-[#8C7355] hover:bg-brand-800 text-white rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-plug-circle-bolt"></i> 一鍵連線並自動設定 Webhook</button>
       <div id="line-connect-status" class="hidden text-[11px] rounded-xl p-2.5 mt-1 leading-relaxed"></div>
       <details class="text-[11px] text-brand-600 mt-1">
-        <summary class="cursor-pointer font-bold">還沒有 Token？點我看怎麼取得（約 3 分鐘）</summary>
-        <ol class="list-decimal list-inside mt-1.5 space-y-1 bg-brand-50 p-2.5 rounded-xl">
-          <li>手機或電腦打開「LINE 官方帳號管理後台」→ 設定 → Messaging API → 啟用</li>
-          <li>同一頁「回應設定」：回應模式選「Bot」、關閉「自動回應訊息」</li>
-          <li>到 LINE Developers 的 Messaging API 頻道 → 最下方「Channel access token（long-lived）」→ 發行 → 複製貼到上面欄位</li>
-          <li>按「一鍵連線並自動設定 Webhook」，系統會自動設好、不用自己貼網址</li>
-        </ol>
+        <summary class="cursor-pointer font-bold">還沒有 Token？點我看完整設定步驟（約 5 分鐘）</summary>
+        <div class="mt-1.5 space-y-2 bg-brand-50 p-3 rounded-xl leading-relaxed text-brand-800">
+          <p>開始前請先準備：一個已經有的 <b>LINE 官方帳號</b>（沒有的話先到 LINE 官方帳號申請一個，免費），以及登入後台的密碼。</p>
+          <p>❗ 建議用電腦操作，比手機容易複製貼上。</p>
+          <p class="font-black text-brand-900 pt-1">第一部分：在 LINE 這邊準備（約 3 分鐘）</p>
+          <p>這段只做一次，在「LINE 官方帳號管理後台」與「LINE Developers」兩個網站進行。</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>登入 <a href="https://manager.line.biz" target="_blank" rel="noopener" class="underline text-[#8C7355] font-bold">LINE 官方帳號管理後台（manager.line.biz）</a>，選你的店家帳號。</li>
+            <li>右上角「設定」→「Messaging API」→ 按「啟用 Messaging API」，依提示建立（會要你選一個 Provider，隨便選或新建一個都可以）。</li>
+            <li>回到「設定」→「回應設定」：
+              <ul class="list-disc pl-4 mt-0.5">
+                <li>回應模式改成 <b>「Bot」</b>（手動聊天＋自動回應訊息）</li>
+                <li><b>關閉「自動回應訊息」</b>（不關的話，顧客傳訊息會被回兩次）</li>
+                <li>「加入好友的歡迎訊息」要不要開都可以</li>
+              </ul>
+            </li>
+            <li>回到剛剛建立的那個 Messaging API 下方「您可由 <a href="https://developers.line.biz/console" target="_blank" rel="noopener" class="underline text-[#8C7355] font-bold">LINE Developers Console</a> 進行其他設定」，點擊打開 LINE Developers（developers.line.biz/console），會用同一個 LINE 登入。</li>
+            <li>切到「Messaging API」分頁，捲到最下面「Channel access token（long-lived）」，按「發行」（Issue），把產生的一長串字元<b>全部複製起來</b>。</li>
+          </ol>
+          <p>這串 Token 就是下一步要貼的東西。它等於店裡 LINE 的鑰匙，不要傳給別人。</p>
+          <p class="font-black text-brand-900 pt-1">第二部分：後台一鍵連線（約 1 分鐘）</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>登入你的 Sibyl 後台，到「設定」找到「LINE 設定」區。</li>
+            <li>把剛剛複製的 Token 貼進「步驟 1. Channel Access Token」的框。</li>
+            <li>按<b>「一鍵連線並自動設定 Webhook」</b>。系統會自動幫你確認 Token、認出你的官方帳號、設好 Webhook 網址並測試。</li>
+          </ol>
+          <p>你會看到兩種結果：</p>
+          <ul class="list-disc pl-4 space-y-1">
+            <li><b>綠色「已打通」</b> — 就完成了，直接跳到第三部分。</li>
+            <li><b>黃色「還差一個開關」</b> — Webhook 網址已經幫你填好了，只差最後一個開關：回 LINE Developers → 你的 Messaging API 頻道 →「Messaging API」分頁 → Webhook settings，把<b>「Use webhook」</b>打開（網址不用自己貼，系統已經填了）。打開後回後台再按一次「一鍵連線」確認變綠。</li>
+          </ul>
+          <p>設定完記得按後台的「儲存」。</p>
+          <p class="font-black text-brand-900 pt-1">第三部分：讓新預約通知傳到老闆的 LINE（約 1 分鐘）</p>
+          <p>這一步是告訴系統「新預約要通知誰」。</p>
+          <ol class="list-decimal pl-4 space-y-1">
+            <li>用老闆自己的個人 LINE，把店裡的官方帳號加為好友。</li>
+            <li>到 Sibyl 後台「LINE 設定」區，按「綁定碼」，會出現一組 6 位數字（30 分鐘內有效）。</li>
+            <li>用剛剛加好友的那支 LINE，在官方帳號的聊天室傳「綁定店家 123456」（改成畫面上那組數字）。</li>
+            <li>收到「✅ 已綁定」就完成，以後新預約和訂金回報都會推到這支 LINE。</li>
+          </ol>
+          <p>必須用店家自己的官方帳號傳；傳到別家店的官方帳號會被擋下來，這是防止被別人綁走。</p>
+        </div>
       </details>
     </div>
 
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-2">
-      <label class="block font-bold text-brand-900 text-xs">步驟 2. 接收通知的業主個人 LINE User ID (UID)：</label>
+      <label class="block font-bold text-brand-900 text-xs">步驟 2. 綁定老闆的 LINE（UID 會自動帶入，不用自己找）：</label>
+      <p class="text-[10.5px] text-brand-500 leading-relaxed">先用老闆的 LINE 加本店官方帳號好友 → 按「綁定碼」→ 把畫面上的指令傳到官方帳號聊天室，這裡就會自動填好。</p>
       <div class="flex gap-2">
-        <input type="text" id="cfg-owner-line-uid" placeholder="貼上 U 開頭個人 ID" class="flex-1 p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none">
+        <input type="text" id="cfg-owner-line-uid" placeholder="按右邊「綁定碼」後自動帶入" class="flex-1 p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none">
         <button type="button" onclick="generateLineBindCode()" class="px-3 py-2 bg-brand-100 hover:bg-brand-200 text-brand-800 rounded-xl text-xs font-bold transition shrink-0" title="用老闆的 LINE 傳綁定碼，自動填入 UID">綁定碼</button>
         <button type="button" onclick="testOwnerLinePush()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition shadow-xs shrink-0 flex items-center gap-1">
           <i class="fa-solid fa-paper-plane"></i> 測試推播
@@ -3096,7 +3168,7 @@ body.nav-hidden footer {
           <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
             <span class="font-bold text-brand-900">啟用 LINE 一鍵接單與婉拒卡片</span>
             <label class="relative inline-flex items-center cursor-pointer shrink-0">
-              <input type="checkbox" id="cfg-toggle-line-one-click" class="sr-only peer" checked>
+              <input type="checkbox" id="cfg-toggle-line-one-click-2" onchange="const m=document.getElementById('cfg-toggle-line-one-click'); if(m) m.checked=this.checked;" class="sr-only peer" checked>
               <div class="w-11 h-6 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-500"></div>
             </label>
           </div>
@@ -4344,21 +4416,42 @@ async function promptChangeAdminPin(forced = false) {
 
 // 產生 LINE 綁定碼：老闆用自己的 LINE 傳到「自己店」的官方帳號即可自動綁定 UID
 async function generateLineBindCode() {
-  try {
-    const r = await adminRpc('create_line_bind_code', { p_store_id: null });
-    Swal.fire({
-      title: 'LINE 綁定碼（30 分鐘內有效）',
-      html: `
-        <div class="text-left text-xs space-y-2 leading-relaxed">
-          <p>請用<b>老闆自己的 LINE</b>，到<b>本店的官方帳號聊天室</b>傳送：</p>
-          <div class="p-3 bg-brand-50 rounded-xl font-mono text-center font-black text-lg text-[#8C7355] border border-brand-200 select-all">${r.command}</div>
-          <p class="text-gray-500">需先在 LINE Developers 開啟 Webhook。綁定成功後重新整理後台，UID 會自動帶入。</p>
-        </div>`,
-      confirmButtonText: '複製指令',
-      confirmButtonColor: '#06C755'
-    }).then(x => { if (x.isConfirmed) navigator.clipboard.writeText(r.command); });
-  } catch (e) {
-    Swal.fire('無法產生綁定碼', e.message, 'error');
+  let r;
+  try { r = await adminRpc('create_line_bind_code', { p_store_id: null }); }
+  catch (e) { return Swal.fire('無法產生綁定碼', e.message, 'error'); }
+  const readUid = async () => {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/stores?id=eq.${CURRENT_STORE_ID}&select=owner_line_uid`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } });
+      const rows = res.ok ? await res.json() : [];
+      return (rows[0] && rows[0].owner_line_uid) || '';
+    } catch (e) { return ''; }
+  };
+  const before = await readUid();
+  let timer = null, bound = '';
+  await Swal.fire({
+    title: 'LINE 綁定碼（30 分鐘內有效）',
+    html: `
+      <div class="text-left text-xs space-y-2 leading-relaxed">
+        <p>1. 用<b>老闆自己的 LINE</b>，先把<b>本店官方帳號</b>加為好友</p>
+        <p>2. 在官方帳號聊天室傳送下面這行（可按「複製指令」）：</p>
+        <div class="p-3 bg-brand-50 rounded-xl font-mono text-center font-black text-lg text-[#8C7355] border border-brand-200 select-all">${r.command}</div>
+        <p class="text-brand-500"><i class="fa-solid fa-spinner fa-spin"></i> 等待你傳送中…收到後這裡會自動完成，不用重新整理。</p>
+        <p class="text-gray-400">傳了沒反應？請先完成上方「一鍵連線並自動設定 Webhook」並確認變成綠色。</p>
+      </div>`,
+    showCancelButton: true, confirmButtonText: '複製指令', cancelButtonText: '關閉', confirmButtonColor: '#8C7355',
+    preConfirm: () => { try { navigator.clipboard.writeText(r.command); } catch (e) {} Swal.showValidationMessage('已複製，請到 LINE 貼上傳送'); return false; },
+    didOpen: () => {
+      timer = setInterval(async () => {
+        const uid = await readUid();
+        if (uid && uid !== before) { bound = uid; clearInterval(timer); Swal.close(); }
+      }, 3000);
+    },
+    willClose: () => { if (timer) clearInterval(timer); }
+  });
+  if (bound) {
+    ['cfg-owner-line-uid', 'lt-cfg-owner-line-uid'].forEach(id => { const el = document.getElementById(id); if (el) el.value = bound; });
+    if (backendData.storeInfo) backendData.storeInfo.owner_line_uid = bound;
+    Swal.fire({ icon: 'success', title: '綁定成功！', html: '<p class="text-sm">老闆的 LINE 已自動帶入。<br>接著按「測試推播」，確認收得到預約卡片。</p>', confirmButtonColor: '#8C7355' });
   }
 }
     
@@ -12008,6 +12101,7 @@ function populateSettings() {
 
   setCheck('cfg-toggle-owner-line-push', pushState, true);
   setCheck('cfg-toggle-line-one-click', auditState, true);
+  setCheck('cfg-toggle-line-one-click-2', auditState, true);
   setCheck('cfg-toggle-owner-deposit-notify', depNotifyState, true);
   setCheck('cfg-toggle-cust-instant-notify', custNotifyState, true);
   setCheck('cfg-toggle-line-auto-notify', autoNotifyState, false);
@@ -12537,6 +12631,7 @@ function populateLifetimeSettings() {
   setCheck('cfg-toggle-owner-line-push', pushState, true);
   setCheck('lt-cfg-toggle-line-one-click', auditState, true);
   setCheck('cfg-toggle-line-one-click', auditState, true);
+  setCheck('cfg-toggle-line-one-click-2', auditState, true);
   setCheck('lt-cfg-toggle-owner-deposit-notify', depNotifyState, true);
   setCheck('cfg-toggle-owner-deposit-notify', depNotifyState, true);
   setCheck('lt-cfg-toggle-cust-instant-notify', custNotifyState, true);
@@ -13424,7 +13519,12 @@ async function testOwnerLinePush() {
   let ownerUid = ltUid || subUid;
 
   if (!token) return Swal.fire('請填寫 Channel Access Token', '發訊金鑰不能為空', 'warning');
-  if (!ownerUid || !ownerUid.startsWith('U')) return Swal.fire('請填寫正確的 LINE UID', '業主個人 LINE User ID 必須為 U 開頭字串', 'warning');
+  if (!ownerUid || !ownerUid.startsWith('U')) {
+    const g = await Swal.fire({ icon: 'info', title: '還沒綁定老闆的 LINE', html: '<p class="text-sm">不用自己找 UID：按下面按鈕產生綁定碼，用老闆的 LINE 傳到官方帳號，系統就會自動帶入。</p>',
+      showCancelButton: true, confirmButtonText: '產生綁定碼', cancelButtonText: '取消', confirmButtonColor: '#8C7355' });
+    if (g.isConfirmed) generateLineBindCode();
+    return;
+  }
 
   Swal.fire({
     title: '正在發送測試推播...',
