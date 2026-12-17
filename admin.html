@@ -1389,6 +1389,13 @@ body.nav-hidden footer {
 <!-- ======================================================== -->
 <div id="page-settings-lifetime" class="page space-y-4" style="display: none;">
 
+      <!-- 🔐 資料安全中心入口（店長專用） -->
+      <button type="button" onclick="switchPage('privacy', null)" class="owner-only-privacy w-full text-left bg-white p-4 rounded-3xl border border-brand-200 shadow-sm flex items-center gap-3 hover:bg-brand-50 transition">
+        <span class="w-10 h-10 rounded-2xl bg-[#8C7355] text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-shield-halved"></i></span>
+        <span class="flex-1"><b class="block text-sm text-brand-900">資料安全中心</b><span class="text-[11px] text-brand-500">下載全部資料、刪除客人資料、查看誰改了什麼（操作紀錄）</span></span>
+        <i class="fa-solid fa-chevron-right text-brand-400"></i>
+      </button>
+
   <!-- 1. 未儲存設定懸浮提示列 (吸附頂部) -->
   <div id="lifetime-unsaved-bar" class="sticky top-14 z-50 bg-stone-900 border-2 border-amber-500 text-white p-3.5 rounded-2xl shadow-2xl flex justify-between items-center transition-all duration-300 hidden mb-4">
     <div class="flex items-center gap-2 text-xs font-bold">
@@ -2216,6 +2223,17 @@ body.nav-hidden footer {
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-1.5">
       <label class="block font-bold text-brand-900 text-xs">步驟 1. 門市 LINE 官方帳號 Channel Access Token（必填）：</label>
       <textarea id="lt-cfg-line-token" rows="3" class="w-full p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none" placeholder="請貼上該店 LINE Developers 發行的長期 Channel Access Token"></textarea>
+      <button type="button" onclick="connectStoreLineFlow('lt')" class="w-full mt-1 py-2.5 bg-[#8C7355] hover:bg-brand-800 text-white rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-plug-circle-bolt"></i> 一鍵連線並自動設定 Webhook</button>
+      <div id="lt-line-connect-status" class="hidden text-[11px] rounded-xl p-2.5 mt-1 leading-relaxed"></div>
+      <details class="text-[11px] text-brand-600 mt-1">
+        <summary class="cursor-pointer font-bold">還沒有 Token？點我看怎麼取得（約 3 分鐘）</summary>
+        <ol class="list-decimal list-inside mt-1.5 space-y-1 bg-brand-50 p-2.5 rounded-xl">
+          <li>手機或電腦打開「LINE 官方帳號管理後台」→ 設定 → Messaging API → 啟用</li>
+          <li>同一頁「回應設定」：回應模式選「Bot」、關閉「自動回應訊息」</li>
+          <li>到 LINE Developers 的 Messaging API 頻道 → 最下方「Channel access token（long-lived）」→ 發行 → 複製貼到上面欄位</li>
+          <li>按「一鍵連線並自動設定 Webhook」，系統會自動設好、不用自己貼網址</li>
+        </ol>
+      </details>
     </div>
 
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-2">
@@ -2342,7 +2360,64 @@ body.nav-hidden footer {
     </div>
 
     <!-- 🌟 分頁 15. 訂閱版設定分頁 (必須有這個容器外框包裹！切分頁時才會自動隱藏) -->
+
+    <!-- ============================================================ -->
+    <!-- 🔐 資料安全中心（店長專用；專員看不到，資料庫也會擋） -->
+    <!-- ============================================================ -->
+    <div id="page-privacy" class="page space-y-4 full-admin-only" style="display: none;">
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="switchPage('settings', null)" class="w-9 h-9 rounded-full bg-white border border-brand-200 text-brand-700"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 class="text-lg font-black text-brand-900"><i class="fa-solid fa-shield-halved text-[#8C7355]"></i> 資料安全中心</h2>
+      </div>
+
+      <!-- 1. 匯出 -->
+      <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-2 text-xs">
+        <h3 class="text-sm font-black text-brand-900"><i class="fa-solid fa-file-zipper text-brand-500"></i> 下載全部資料</h3>
+        <p class="text-brand-600 leading-relaxed">把顧客、預約、毛孩、包卡、儲值、服務項目、評價、帳務與操作紀錄，打包成一個壓縮檔（每張表一個 Excel 可開的 CSV）。建議每季備份一次。</p>
+        <button type="button" onclick="exportAllStoreData()" class="w-full py-3 rounded-2xl bg-[#8C7355] text-white font-black text-sm"><i class="fa-solid fa-download"></i> 下載全部資料（.zip）</button>
+      </div>
+
+      <!-- 2. 刪除單一顧客 -->
+      <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-2 text-xs">
+        <h3 class="text-sm font-black text-brand-900"><i class="fa-solid fa-user-xmark text-rose-500"></i> 刪除一位顧客的資料</h3>
+        <p class="text-brand-600 leading-relaxed">顧客要求刪除個資時使用。會刪除：電話與姓名、毛孩檔案與照片、包卡、評價、預約紀錄與匯款截圖。<b>已簽的定型化契約會保留</b>（發生糾紛時的證據），只清掉其中的備註與匯款資訊。</p>
+        <div class="flex gap-2">
+          <input id="privacy-del-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="顧客手機號碼" class="flex-1 px-3 py-2.5 rounded-xl border border-brand-200 font-mono text-sm">
+          <button type="button" onclick="privacyDeleteOne()" class="px-4 rounded-xl bg-rose-600 text-white font-bold">刪除</button>
+        </div>
+      </div>
+
+      <!-- 3. 超過 3 年未到店 -->
+      <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-black text-brand-900"><i class="fa-solid fa-hourglass-end text-amber-600"></i> 超過 3 年未到店的顧客</h3>
+          <button type="button" onclick="loadRetentionCandidates()" class="px-3 py-1.5 rounded-xl bg-brand-100 text-brand-800 font-bold">查詢</button>
+        </div>
+        <p class="text-brand-600 leading-relaxed">預約頁告知顧客「最後一次來店後保存 3 年」。系統<b>不會自動刪除</b>，請在這裡勾選確認後再刪；有儲值金或包卡沒用完的會特別標示。</p>
+        <div id="privacy-retention-list" class="space-y-1.5"></div>
+      </div>
+
+      <!-- 4. 操作紀錄 -->
+      <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-black text-brand-900"><i class="fa-solid fa-clock-rotate-left text-brand-500"></i> 操作紀錄</h3>
+          <select id="privacy-log-filter" onchange="renderAuditLogs()" class="px-2 py-1.5 rounded-xl border border-brand-200 bg-white">
+            <option value="">全部</option><option value="payment">匯款與付款</option><option value="staff">專員與密碼</option>
+            <option value="super">平台總管</option><option value="data">刪除與匯出</option><option value="wallet">儲值金</option>
+          </select>
+        </div>
+        <p class="text-brand-600">匯款帳號、付款連結、專員、密碼、刪除與匯出、儲值金異動，誰在什麼時候做的都會記下來（最近 200 筆）。匯款資訊一被修改，系統也會立刻寄信和 LINE 通知您。</p>
+        <div id="privacy-audit-list" class="divide-y divide-brand-100"></div>
+      </div>
+    </div>
     <div id="page-settings" class="page space-y-4 full-admin-only" style="display: none;">
+
+      <!-- 🔐 資料安全中心入口（店長專用） -->
+      <button type="button" onclick="switchPage('privacy', null)" class="owner-only-privacy w-full text-left bg-white p-4 rounded-3xl border border-brand-200 shadow-sm flex items-center gap-3 hover:bg-brand-50 transition">
+        <span class="w-10 h-10 rounded-2xl bg-[#8C7355] text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-shield-halved"></i></span>
+        <span class="flex-1"><b class="block text-sm text-brand-900">資料安全中心</b><span class="text-[11px] text-brand-500">下載全部資料、刪除客人資料、查看誰改了什麼（操作紀錄）</span></span>
+        <i class="fa-solid fa-chevron-right text-brand-400"></i>
+      </button>
 
       <!-- 🌟 前台活動與預約規範 (訂閱版設定專用) -->
       <div class="bg-white p-5 rounded-3xl border border-brand-200 shadow-sm space-y-4 text-xs">
@@ -2792,6 +2867,17 @@ body.nav-hidden footer {
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-1.5">
       <label class="block font-bold text-brand-900 text-xs">步驟 1. 門市 LINE 官方帳號 Channel Access Token（必填）：</label>
       <textarea id="cfg-line-token" rows="3" class="w-full p-2.5 rounded-xl border border-brand-200 text-xs font-mono bg-brand-50/30 outline-none" placeholder="請貼上該店 LINE Developers 發行的長期 Channel Access Token"></textarea>
+      <button type="button" onclick="connectStoreLineFlow('')" class="w-full mt-1 py-2.5 bg-[#8C7355] hover:bg-brand-800 text-white rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5"><i class="fa-solid fa-plug-circle-bolt"></i> 一鍵連線並自動設定 Webhook</button>
+      <div id="line-connect-status" class="hidden text-[11px] rounded-xl p-2.5 mt-1 leading-relaxed"></div>
+      <details class="text-[11px] text-brand-600 mt-1">
+        <summary class="cursor-pointer font-bold">還沒有 Token？點我看怎麼取得（約 3 分鐘）</summary>
+        <ol class="list-decimal list-inside mt-1.5 space-y-1 bg-brand-50 p-2.5 rounded-xl">
+          <li>手機或電腦打開「LINE 官方帳號管理後台」→ 設定 → Messaging API → 啟用</li>
+          <li>同一頁「回應設定」：回應模式選「Bot」、關閉「自動回應訊息」</li>
+          <li>到 LINE Developers 的 Messaging API 頻道 → 最下方「Channel access token（long-lived）」→ 發行 → 複製貼到上面欄位</li>
+          <li>按「一鍵連線並自動設定 Webhook」，系統會自動設好、不用自己貼網址</li>
+        </ol>
+      </details>
     </div>
 
     <div class="p-3.5 bg-white rounded-2xl border border-brand-200 space-y-2">
@@ -3553,6 +3639,203 @@ function clearAdminSession() { try { localStorage.removeItem(adminSessionKey());
   };
 })();
 
+
+// =====================================================================
+// 🔐 資料安全中心：匯出、刪除顧客、3 年未到店、操作紀錄
+// =====================================================================
+function escapeHtml(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+async function connectStoreLineFlow(prefix) {
+  const sid = (prefix === 'lt') ? 'lt-' : '';
+  const tokenEl = document.getElementById(sid + 'cfg-line-token');
+  const statusEl = document.getElementById(sid + 'line-connect-status');
+  const token = (tokenEl && tokenEl.value || '').trim();
+  const show = (cls, html) => { if (!statusEl) return; statusEl.className = 'text-[11px] rounded-xl p-2.5 mt-1 leading-relaxed ' + cls; statusEl.innerHTML = html; statusEl.classList.remove('hidden'); };
+  if (!token) return Swal.fire('請先貼上 Channel Access Token', '', 'warning');
+  show('bg-brand-50 text-brand-700', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中，正在向 LINE 設定 Webhook，請稍候…');
+  try {
+    // 先把 Token 存進資料庫（GAS 會從資料庫讀取，不信任前端傳來的值）
+    await directSupabasePatch('store_settings', `store_id=eq.${CURRENT_STORE_ID}`, { line_channel_token: token });
+    if (backendData.settings) backendData.settings.lineChannelToken = token;
+    const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'connectStoreLine', token }) });
+    const r = await res.json();
+    if (!r || r.status !== 'SUCCESS') return show('bg-rose-50 text-rose-700', '<b>連線失敗</b><br>' + escapeHtml((r && r.message) || '請確認 Token 正確'));
+    let html = `<b class="text-emerald-700">✓ 已連線到官方帳號${r.botName ? '：' + escapeHtml(r.botName) : ''}</b>`;
+    html += '<br>' + (r.webhookSet ? '✓ Webhook 網址已自動設定好（不用自己貼）' : '✗ Webhook 網址設定失敗，請確認 Token 是「長期」Token');
+    if (r.needEnableWebhook) {
+      html += '<div class="mt-1.5 p-2 bg-amber-100 border border-amber-200 rounded-lg text-amber-900">⚠️ <b>還差最後一個開關</b>：到 LINE Developers → 你的 Messaging API 頻道 →「Messaging API」分頁 → Webhook settings，把 <b>「Use webhook」打開</b>，就完成了。（網址系統已經幫你填好）</div>';
+    } else {
+      html += '<br>✓ 測試連線成功，顧客傳訊與推播已全部打通！';
+    }
+    html += '<div class="mt-1.5 text-brand-600">接著：用老闆自己的 LINE 加官方帳號好友，按右邊「綁定碼」完成接單綁定，再按「測試推播」確認收得到卡片。</div>';
+    show(r.needEnableWebhook ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800', html);
+  } catch (e) {
+    show('bg-rose-50 text-rose-700', '<b>連線失敗</b><br>' + escapeHtml(String(e && e.message || e)));
+  }
+}
+
+function loadJsZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return new Promise((ok, bad) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+    sc.onload = () => ok(window.JSZip); sc.onerror = () => bad(new Error('壓縮元件載入失敗，請檢查網路'));
+    document.head.appendChild(sc);
+  });
+}
+function rowsToCsv(rows) {
+  if (!Array.isArray(rows) || !rows.length) return '\uFEFF（無資料）\n';
+  const cols = [...new Set(rows.flatMap(r => Object.keys(r || {})))];
+  const cell = v => {
+    if (v === null || v === undefined) return '';
+    let t = typeof v === 'object' ? JSON.stringify(v) : String(v);
+    if (/^[=+\-@]/.test(t)) t = "'" + t;             // 防止 Excel 公式注入
+    return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  return '\uFEFF' + cols.join(',') + '\n' + rows.map(r => cols.map(c => cell(r[c])).join(',')).join('\n') + '\n';
+}
+const EXPORT_NAMES = { customers: '顧客', bookings: '預約紀錄', pets: '毛孩檔案', customer_packages: '包卡', services: '服務項目',
+  customer_reviews: '顧客評價', coupons: '優惠券', boarding_records: '住宿紀錄', ledger_records: '帳務流水', inventory_items: '庫存品項',
+  portfolios: '作品集', audit_logs: '操作紀錄' };
+async function buildStoreZip(data, storeName) {
+  const JSZip = await loadJsZip();
+  const zip = new JSZip();
+  Object.keys(EXPORT_NAMES).forEach(k => zip.file(`${EXPORT_NAMES[k]}.csv`, rowsToCsv(data[k] || [])));
+  zip.file('店家資料.json', JSON.stringify({ store: data.store, settings: data.settings, exported_at: data.exported_at }, null, 2));
+  zip.file('說明.txt', `這是「${storeName}」在 ${new Date().toLocaleString('zh-TW')} 從 Sibyl 數位管家匯出的完整資料。\nCSV 可以用 Excel 或 Google 試算表開啟。\n檔案內含顧客個資，請妥善保管，不要轉傳。`);
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a = document.createElement('a');
+  const d = new Date(); const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  a.href = URL.createObjectURL(blob); a.download = `${(storeName || '店家').replace(/[\\/:*?"<>|]/g, '')}_資料匯出_${ymd}.zip`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function exportAllStoreData() {
+  Swal.fire({ title: '正在整理資料…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+  try {
+    const data = await adminRpc('export_store_data');
+    await buildStoreZip(data, (data.store && data.store.store_name) || '');
+    Swal.fire({ icon: 'success', title: '已下載', text: '檔案內含顧客個資，請妥善保管、不要轉傳。', confirmButtonColor: '#8C7355' });
+  } catch (e) { Swal.fire('匯出失敗', String(e.message || e), 'error'); }
+}
+
+async function runCustomerDeletion(phones, force) {
+  const r = await adminRpc('owner_delete_customers', { p_phones: phones, p_force: !!force });
+  if (r && r.need_force) {
+    const list = r.blocked.map(b => `<li>…${String(b.phone).slice(-3)}：儲值金 ${Number(b.wallet_balance).toLocaleString()} 元、包卡剩 ${b.packages_left} 堂</li>`).join('');
+    const c = await Swal.fire({ icon: 'warning', title: '還有儲值金或包卡沒用完',
+      html: `<ul class="text-left text-sm space-y-1">${list}</ul><p class="text-xs text-rose-600 mt-3">刪除後無法再查詢餘額，請確認已和顧客結清。</p>`,
+      showCancelButton: true, confirmButtonText: '已結清，仍要刪除', cancelButtonText: '取消', confirmButtonColor: '#e11d48' });
+    if (!c.isConfirmed) return null;
+    return runCustomerDeletion(phones, true);
+  }
+  if (!r || !r.success) throw new Error((r && r.message) || '刪除失敗');
+  if (Array.isArray(r.files) && r.files.length) {
+    try { await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'deleteCustomerFiles', files: r.files }) }); } catch (e) {}
+  }
+  return r;
+}
+async function privacyDeleteOne() {
+  const phone = (document.getElementById('privacy-del-phone').value || '').replace(/\D/g, '');
+  if (phone.length < 8) return Swal.fire('請輸入完整手機號碼', '', 'warning');
+  const c = await Swal.fire({ icon: 'warning', title: `刪除 ${phone} 的顧客資料？`,
+    html: '<p class="text-sm text-left">會刪除電話與姓名、毛孩檔案與照片、包卡、評價、預約紀錄。已簽的契約會保留。<br><b class="text-rose-600">刪除後無法復原。</b></p>',
+    input: 'text', inputPlaceholder: '請輸入「刪除」確認', inputValidator: v => v === '刪除' ? undefined : '請輸入「刪除」兩個字',
+    showCancelButton: true, confirmButtonText: '確定刪除', cancelButtonText: '取消', confirmButtonColor: '#e11d48' });
+  if (!c.isConfirmed) return;
+  try {
+    const r = await runCustomerDeletion([phone], false);
+    if (!r) return;
+    document.getElementById('privacy-del-phone').value = '';
+    Swal.fire({ icon: 'success', title: '已刪除', html: `<p class="text-sm">刪除預約 ${r.bookings_deleted} 筆、毛孩 ${r.pets_deleted} 筆${r.contracts_kept ? `；保留已簽契約 ${r.contracts_kept} 筆` : ''}。</p>`, confirmButtonColor: '#8C7355' });
+    loadAuditLogs();
+  } catch (e) { Swal.fire('刪除失敗', String(e.message || e), 'error'); }
+}
+
+let retentionRows = [];
+async function loadRetentionCandidates() {
+  const box = document.getElementById('privacy-retention-list');
+  box.innerHTML = '<div class="text-brand-400 py-2">查詢中…</div>';
+  try {
+    retentionRows = await adminRpc('owner_retention_candidates', { p_years: 3 }) || [];
+  } catch (e) { box.innerHTML = `<div class="text-rose-600">${escapeHtml(String(e.message || e))}</div>`; return; }
+  if (!retentionRows.length) { box.innerHTML = '<div class="py-2 text-emerald-700 font-bold">✓ 目前沒有超過 3 年未到店的顧客</div>'; return; }
+  box.innerHTML = `
+    <label class="flex items-center gap-2 py-1 font-bold"><input type="checkbox" onchange="document.querySelectorAll('.ret-cb').forEach(x=>x.checked=this.checked)"> 全選（${retentionRows.length} 位）</label>
+    ${retentionRows.map((r, i) => `
+      <label class="flex items-center gap-2 p-2 rounded-xl bg-brand-50/60 border border-brand-100">
+        <input type="checkbox" class="ret-cb" value="${i}">
+        <span class="flex-1"><b>${escapeHtml(r.name || '（未留姓名）')}</b> <span class="font-mono text-brand-500">…${String(r.phone).slice(-3)}</span>
+          <span class="block text-[10.5px] text-brand-500">最後來店 ${r.last_visit ? new Date(r.last_visit).toLocaleDateString('zh-TW') : '—'}${r.contracts > 0 ? `・已簽契約 ${r.contracts} 份（會保留）` : ''}</span></span>
+        ${(Number(r.wallet_balance) > 0 || Number(r.packages_left) > 0) ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">儲值 ${Number(r.wallet_balance)}／包卡 ${r.packages_left}</span>` : ''}
+      </label>`).join('')}
+    <button type="button" onclick="deleteRetentionSelected()" class="w-full mt-2 py-2.5 rounded-xl bg-rose-600 text-white font-bold">刪除勾選的顧客資料</button>`;
+}
+async function deleteRetentionSelected() {
+  const picked = [...document.querySelectorAll('.ret-cb:checked')].map(x => retentionRows[Number(x.value)]).filter(Boolean);
+  if (!picked.length) return Swal.fire('請先勾選顧客', '', 'info');
+  const c = await Swal.fire({ icon: 'warning', title: `刪除 ${picked.length} 位顧客的資料？`, text: '已簽契約會保留；刪除後無法復原。',
+    input: 'text', inputPlaceholder: '請輸入「刪除」確認', inputValidator: v => v === '刪除' ? undefined : '請輸入「刪除」兩個字',
+    showCancelButton: true, confirmButtonText: '確定刪除', cancelButtonText: '取消', confirmButtonColor: '#e11d48' });
+  if (!c.isConfirmed) return;
+  try {
+    const r = await runCustomerDeletion(picked.map(p => p.phone), false);
+    if (!r) return;
+    Swal.fire({ icon: 'success', title: `已刪除 ${r.customers} 位顧客`, confirmButtonColor: '#8C7355' });
+    loadRetentionCandidates(); loadAuditLogs();
+  } catch (e) { Swal.fire('刪除失敗', String(e.message || e), 'error'); }
+}
+
+let auditRows = [];
+const AUDIT_GROUP = {
+  payment: ['payment_info_changed', 'line_token_changed', 'owner_line_changed'],
+  staff: ['staff_added', 'staff_removed', 'staff_pin_reset', 'staff_permission_changed', 'staff_line_bound', 'owner_pin_changed'],
+  super: ['super_entered', 'super_viewed_initial_pin', 'plan_changed', 'store_terminated', 'store_restored'],
+  data: ['customers_deleted', 'export_data', 'export_csv'],
+  wallet: ['wallet_changed']
+};
+function auditActorLabel(a) {
+  if (a === 'owner') return '店長';
+  if (a === 'super') return '平台總管';
+  if (a === 'super(進入後台)') return '平台總管（代操作）';
+  if (a === 'customer') return '顧客';
+  if (String(a).indexOf('staff:') === 0) {
+    const sid = a.slice(6); const st = (backendData.settings?.staffList || []).find(x => x.id === sid);
+    return '專員 ' + (st ? st.name : sid);
+  }
+  return '系統';
+}
+async function loadAuditLogs() {
+  const box = document.getElementById('privacy-audit-list');
+  if (!box) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/audit_logs?store_id=eq.${CURRENT_STORE_ID}&order=at.desc&limit=200&select=at,actor,action,summary,detail`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } });
+    auditRows = res.ok ? await res.json() : [];
+  } catch (e) { auditRows = []; }
+  renderAuditLogs();
+}
+function renderAuditLogs() {
+  const box = document.getElementById('privacy-audit-list');
+  if (!box) return;
+  const f = document.getElementById('privacy-log-filter')?.value || '';
+  const rows = f ? auditRows.filter(r => (AUDIT_GROUP[f] || []).includes(r.action)) : auditRows;
+  if (!rows.length) { box.innerHTML = '<div class="py-3 text-brand-400">目前沒有紀錄</div>'; return; }
+  box.innerHTML = rows.map(r => {
+    const warn = ['payment_info_changed', 'super_entered', 'customers_deleted', 'store_terminated'].includes(r.action);
+    let extra = '';
+    if (r.action === 'payment_info_changed' && r.detail) {
+      extra = `<div class="mt-1 grid grid-cols-2 gap-1.5 text-[10.5px]">
+        <div class="p-1.5 rounded-lg bg-rose-50 border border-rose-100 whitespace-pre-wrap break-all"><b>修改前</b>\n${escapeHtml(r.detail.deposit_info_before || '（空白）')}${r.detail.payment_url_before ? '\n' + escapeHtml(r.detail.payment_url_before) : ''}</div>
+        <div class="p-1.5 rounded-lg bg-emerald-50 border border-emerald-100 whitespace-pre-wrap break-all"><b>修改後</b>\n${escapeHtml(r.detail.deposit_info_after || '（空白）')}${r.detail.payment_url_after ? '\n' + escapeHtml(r.detail.payment_url_after) : ''}</div></div>`;
+    }
+    return `<div class="py-2">
+      <div class="flex justify-between gap-2"><b class="${warn ? 'text-rose-700' : 'text-brand-900'}">${escapeHtml(r.summary || r.action)}</b>
+        <span class="text-brand-400 shrink-0">${new Date(r.at).toLocaleString('zh-TW', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
+      <div class="text-brand-500">${escapeHtml(auditActorLabel(r.actor))}</div>${extra}</div>`;
+  }).join('');
+}
+
 async function adminRpc(fn, args = {}) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
@@ -4165,6 +4448,7 @@ function renderTransactionsList() {
 }
 // 補齊 CSV 匯出引擎（自帶 UTF-8 BOM，Excel 打開不亂碼）
 function exportTransactionsCSV() {
+  try { adminRpc('log_admin_event', { p_action: 'export_csv', p_summary: '匯出對帳 CSV' }).catch(() => {}); } catch (e) {}
   const finalized = (backendData.appointments || []).filter(a => a.status === '已結單');
   if (finalized.length === 0) {
     return Swal.fire('尚無結單資料', '目前沒有已結單之財務流水帳可供匯出。', 'info');
@@ -4183,7 +4467,7 @@ function exportTransactionsCSV() {
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);
   link.setAttribute("href", url);
-  link.setAttribute("download", `門市財務流水帳對帳清冊_${new Date().toISOString().split('T')[0]}.csv`);
+  link.setAttribute("download", `門市財務流水帳對帳清冊_${localDateHyphen()}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -4191,12 +4475,17 @@ function exportTransactionsCSV() {
 }
     
     // 渲染住宿橫排滑動日期按鈕 (與排班分頁一致，帶週幾與公休阻斷)
+// 本地（台灣）日期 YYYY-MM-DD；不能用 toISOString()，那是 UTC，台灣 00:00–08:00 會變成前一天
+function localDateHyphen(d) { d = d || new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
 function renderBoardingDateButtons() {
   const dates = backendData.scheduleDates || [];
   const scrollArea = document.getElementById('boarding-date-scroll-area');
   if (!scrollArea) return;
 
-  const currentViewDate = document.getElementById('boarding-view-date')?.value || (dates[0] ? dates[0].date.replace(/\//g, '-') : '');
+  const viewInput = document.getElementById('boarding-view-date');
+  if (viewInput && !viewInput.value) viewInput.value = localDateHyphen();   // 預設選今天
+  const currentViewDate = viewInput?.value || localDateHyphen();
   const weeklyOff = Array.isArray(backendData.settings?.weekly_off_days) ? backendData.settings.weekly_off_days : [];
   const customOff = Array.isArray(backendData.settings?.custom_off_dates) ? backendData.settings.custom_off_dates : [];
   const weekDays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -4229,12 +4518,15 @@ function renderBoardingDateButtons() {
       </div>
     `;
   }).join('');
+  const sel = scrollArea.querySelector('.bg-\\[\\#8C7355\\]');
+  if (sel) requestAnimationFrame(() => { scrollArea.scrollLeft = Math.max(0, sel.offsetLeft - scrollArea.clientWidth / 2 + sel.offsetWidth / 2); });
 }
 
 function selectBoardingDateBtn(dHyphen) {
   document.getElementById('boarding-view-date').value = dHyphen;
   renderBoardingDateButtons();
   renderBoardingRoomStatus();
+  renderBoardingShuttleChecklist();
 }
     
     function openAddCustomQuestionModal() {
@@ -4786,15 +5078,25 @@ async function fetchDataAndRender() {
     );
     
     // 1. 【停權與過期阻斷】(此時 sInfo 已安全宣告，不再報錯)
-    if (sInfo.plan_status === 'locked' || sInfo.plan_status === 'expired') {
+    if (sInfo.plan_status === 'locked' || sInfo.plan_status === 'expired' || sInfo.plan_status === 'terminated') {
       sessionStorage.clear();
       const screen = document.getElementById('admin-maintenance-screen');
       const titleEl = document.getElementById('admin-lock-title');
       const descEl = document.getElementById('admin-maintenance-desc');
       if (screen) {
         screen.classList.remove('hidden');
-        if (titleEl) titleEl.innerText = sInfo.plan_status === 'locked' ? '門市已被總管暫時鎖定' : '系統授權已過期';
-        if (descEl) descEl.innerText = `貴店【${sInfo.store_name}】目前已被總管中心執行前後台同步停權，暫停所有管理與預約操作。`;
+        if (titleEl) titleEl.innerText = sInfo.plan_status === 'locked' ? '門市已被總管暫時鎖定' : sInfo.plan_status === 'terminated' ? '系統已停用' : '系統授權已過期';
+        if (descEl) descEl.innerText = sInfo.plan_status === 'terminated'
+          ? `貴店【${sInfo.store_name}】的系統已停用，前台已停止預約。資料會保留到 ${sInfo.purge_after ? new Date(sInfo.purge_after).toLocaleDateString('zh-TW') : '30 天後'}，請在這之前下載備份，之後將永久刪除。`
+          : `貴店【${sInfo.store_name}】目前已被總管中心執行前後台同步停權，暫停所有管理與預約操作。您仍可下載全部資料備份。`;
+        if (!document.getElementById('maint-export-btn')) {
+          const b = document.createElement('button');
+          b.id = 'maint-export-btn'; b.type = 'button';
+          b.className = 'mt-5 px-6 py-3 rounded-2xl bg-[#8C7355] text-white font-black text-sm';
+          b.innerHTML = '<i class="fa-solid fa-download"></i> 下載全部資料（.zip）';
+          b.onclick = () => exportAllStoreData();
+          (descEl && descEl.parentElement ? descEl.parentElement : screen).appendChild(b);
+        }
       }
       document.getElementById('main-content').style.display = 'none';
       document.getElementById('bottom-nav').style.display = 'none';
@@ -4891,7 +5193,7 @@ async function fetchDataAndRender() {
 
     const stayNoticeInput = document.getElementById('cfg-stay-notice-content');
     if (stayNoticeInput && sCfg.front_stay_notice) {
-      stayNoticeInput.value = sCfg.front_stay_notice;
+      stayNoticeInput.value = String(sCfg.front_stay_notice).replace(/\\n/g, '\n');
     }
     
     // 4. 主題與營運模式判定
@@ -5010,7 +5312,7 @@ async function fetchDataAndRender() {
         promoRulesText: sCfg.promo_rules_text || '',
         contractTitle: sCfg.contract_title || '美容定型化契約書',
         contractContent: String(sCfg.contract_content || DEFAULT_MOHW_BEAUTY_CONTRACT).replace(/\\n/g, '\n'),   // 舊預設值存成字面 \n，顯示時轉回換行
-        staffList: (sCfg.staff_list && sCfg.staff_list.length > 0) ? sCfg.staff_list : [{ id: "all", name: "不指定", pin: "8888" }],
+        staffList: (sCfg.staff_list && sCfg.staff_list.length > 0) ? sCfg.staff_list : [{ id: "all", name: "不指定", has_pin: false }],
         staffSchedules: sCfg.staff_schedules || {},
         walletRules: sCfg.wallet_rules || [],
         packageRules: sCfg.package_rules || [],
@@ -5036,7 +5338,7 @@ async function fetchDataAndRender() {
         labelModeBoarding: sCfg.label_mode_boarding || '安親度假住宿',
         labelHotelBathIn: sCfg.label_hotel_bath_in || '【入住當天】進房前基礎清潔洗護',
         labelHotelBathOut: sCfg.label_hotel_bath_out || '【退房當天】返家前深層造型美容／洗澡',
-        front_stay_notice: sCfg.front_stay_notice || '',
+        front_stay_notice: String(sCfg.front_stay_notice || '').replace(/\\n/g, '\n'),
         enable_front_stay_notice: sCfg.enable_front_stay_notice !== false,
 
         line: sCfg.line_url || "",
@@ -5165,6 +5467,7 @@ async function fetchDataAndRender() {
     renderInventoryList();
     renderBoardingRoomStatus();
     renderBoardingCareChecklist();
+    renderBoardingShuttleChecklist();
     initSlotsLiveUrl();
     renderBoardingDateButtons();
     renderStaffCheckboxesForService();
@@ -5210,6 +5513,7 @@ function switchPage(pageId, el) {
   if (target) {
     target.style.setProperty('display', 'block', 'important');
   }
+  if (pageId === 'privacy') loadAuditLogs();
   if (el) {
     el.className = "nav-item flex flex-col items-center justify-center shrink-0 w-14 py-2 rounded-2xl transition bg-brand-50 text-brand-500 font-bold";
   }
@@ -5222,7 +5526,7 @@ function switchPage(pageId, el) {
   if (pageId === 'pets') loadAdminPetsPageData();
   if (pageId === 'calendar') renderCalendar();
   if (pageId === 'shift') renderShift();
-  if (pageId === 'boarding-schedule') { renderBoardingDateButtons(); renderBoardingRoomStatus(); renderBoardingCareChecklist(); }
+  if (pageId === 'boarding-schedule') { renderBoardingDateButtons(); renderBoardingRoomStatus(); renderBoardingCareChecklist(); renderBoardingShuttleChecklist(); }
   if (pageId === 'customer') renderCustomer();
   if (pageId === 'revenue') { renderRevenueSelect(); renderRevenue(); }
   if (pageId === 'transactions') { renderTransactionsList(); }
@@ -5444,7 +5748,7 @@ function renderOverviewGridCanvas() {
   const canvas = document.getElementById('overview-grid-canvas');
   if (!canvas) return;
 
-  const viewDateHyphen = document.getElementById('overview-view-date')?.value || new Date().toISOString().split('T')[0];
+  const viewDateHyphen = document.getElementById('overview-view-date')?.value || localDateHyphen();
   const targetDateSlash = viewDateHyphen.replace(/-/g, '/');
 
   let rawStaffList = (backendData.settings?.staffList || []).filter(s => s.id !== 'all');
@@ -6715,13 +7019,17 @@ function renderSingleCardHTML(a) {
   
   
   // B. 提取毛孩身分 (抽離備註)
-  const petMatch = cleanUserNote.match(/【毛孩(?:\d*):\s*([^】]+)】/);
-  if (petMatch) {
-    petDetailsStr = petMatch[1].trim();
-    cleanUserNote = cleanUserNote.replace(petMatch[0], '');
-    const namePart = petDetailsStr.split('/')[0].split('(')[0].trim();
-    if (namePart) petName = namePart;
+  // 一次預約可以帶多隻毛孩（【毛孩1: …】【毛孩2: …】），全部列出，不能只取第一隻
+  const petEntries = [...cleanUserNote.matchAll(/【毛孩(\d*):\s*([^】]+)】/g)].map(m => {
+    const detail = m[2].trim();
+    return { no: m[1] || '1', detail, name: detail.split('/')[0].split('(')[0].trim() };
+  });
+  cleanUserNote = cleanUserNote.replace(/【毛孩\d*:\s*[^】]+】/g, '');
+  if (petEntries.length) {
+    petDetailsStr = petEntries[0].detail;
+    if (petEntries[0].name) petName = petEntries[0].name;
   }
+  const petNamesAll = petEntries.map(p => p.name).filter(Boolean);
 
   // C. 提取現場加購方案標籤 (包卡 / 儲值 / 折扣碼)
   const pkgBuyMatch = cleanUserNote.match(/【現場加購包卡:[^】]+】/);
@@ -6814,9 +7122,11 @@ function renderSingleCardHTML(a) {
       <div class="p-3 bg-amber-50/70 rounded-2xl border border-amber-200/80 space-y-1.5 text-xs">
         <div class="font-bold text-amber-950 flex items-center justify-between border-b border-amber-200/60 pb-1">
           <span class="flex items-center gap-1.5"><i class="fa-solid fa-paw text-amber-600"></i> 本次毛孩施作與照護排程</span>
-          ${petName ? `<button type="button" onclick="openPetProfileModal('${a.phone}', '${petName}')" class="text-[10px] text-theme-primary underline font-bold">查看履歷檔案 ➔</button>` : ''}
+          ${petNamesAll.length > 1 ? `<span class="text-[10px] font-bold text-amber-800">共 ${petNamesAll.length} 隻</span>` : (petName ? `<button type="button" onclick="openPetProfileModal('${a.phone}', '${petName}')" class="text-[10px] text-theme-primary underline font-bold">查看履歷檔案 ➔</button>` : '')}
         </div>
-        ${petDetailsStr ? `<div class="text-amber-900 font-bold">• 毛孩履歷：<span class="text-brand-900 font-medium">${petDetailsStr}</span></div>` : ''}
+        ${petEntries.length > 1
+          ? petEntries.map(p => `<div class="text-amber-900 font-bold flex justify-between gap-2"><span>• 毛孩${p.no}：<span class="text-brand-900 font-medium">${p.detail}</span></span>${p.name ? `<button type="button" onclick="openPetProfileModal('${a.phone}', '${p.name}')" class="shrink-0 text-[10px] text-theme-primary underline font-bold">履歷 ➔</button>` : ''}</div>`).join('')
+          : (petDetailsStr ? `<div class="text-amber-900 font-bold">• 毛孩履歷：<span class="text-brand-900 font-medium">${petDetailsStr}</span></div>` : '')}
         ${stayScheduleText ? `<div class="text-amber-900 font-bold">• 住宿排程：<span class="text-brand-900 font-medium">${stayScheduleText}</span></div>` : ''}
         ${roomTierText ? `<div class="text-amber-900 font-bold">• 預約房型：<span class="text-brand-900 font-medium">${roomTierText}</span></div>` : ''}
         ${mealPlanText ? `<div class="text-amber-900 font-bold">• 供餐方案：<span class="text-brand-900 font-medium">${mealPlanText}</span></div>` : ''}
@@ -6979,7 +7289,7 @@ function renderSingleCardHTML(a) {
             ` : ''}
             ${(isPetMode && petName) ? `
               <button type="button" onclick="openPetProfileModal('${a.phone}', '${petName}')" class="px-2.5 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[11px] font-bold transition flex items-center gap-1 shadow-2xs">
-                <i class="fa-solid fa-paw text-[10px]"></i> ${petName} 履歷
+                <i class="fa-solid fa-paw text-[10px]"></i> ${petNamesAll.length > 1 ? petNamesAll.join('、') : petName} 履歷
               </button>
             ` : ''}
           </div>
@@ -7534,7 +7844,7 @@ function renderBoardingRoomStatus() {
   if (!container) return;
 
   const totalRooms = Number(backendData.settings?.totalHotelRooms || 8);
-  const viewDateHyphen = document.getElementById('boarding-view-date')?.value || new Date().toISOString().split('T')[0];
+  const viewDateHyphen = document.getElementById('boarding-view-date')?.value || localDateHyphen();
   const targetDateStr = viewDateHyphen.replace(/-/g, '/');
   const targetDateMs = new Date(viewDateHyphen).getTime();
 
@@ -7759,39 +8069,46 @@ function renderBoardingCareChecklist() {
   function renderBoardingShuttleChecklist() {
     const container = document.getElementById('boarding-shuttle-checklist');
     if (!container) return;
-
-    const todayStr = new Date().toISOString().split('T')[0].replace(/-/g, '/');
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const viewHyphen = document.getElementById('boarding-view-date')?.value || localDateHyphen();
+    const viewSlash = viewHyphen.replace(/-/g, '/');
+    // 預約頁寫「【需要接送: 地址 (來回接送)】」，舊資料可能是「【專車接送: …】」
+    const shuttleRe = /【(?:需要接送|專車接送):\s*([^】]+)】/;
     const shuttleAppts = (backendData.appointments || []).filter(a => {
-      return (a.notes || '').includes('專車接送') && a.status !== '已取消' && a.status !== '婉拒';
+      if (a.status === '已取消' || a.status === '婉拒' || !shuttleRe.test(a.notes || '')) return false;
+      if (a.date === viewSlash) return true;
+      // 住宿：入住日、退房日都要接送
+      const m = (a.notes || '').match(/住宿排程:\s*([0-9\/-]+)[^至]*至\s*([0-9\/-]+)/);
+      return !!m && (m[1].replace(/-/g, '/') === viewSlash || m[2].replace(/-/g, '/') === viewSlash);
     });
 
     if (shuttleAppts.length === 0) {
-      container.innerHTML = '<div class="text-center py-4 text-brand-400 text-xs">今日無預約專車接送任務</div>';
+      container.innerHTML = '<div class="text-center py-4 text-brand-400 text-xs">這天沒有專車接送任務</div>';
       return;
     }
 
     container.innerHTML = shuttleAppts.map(b => {
-      const match = b.notes.match(/【專車接送:\s*([^】]+)】/);
-      const sContent = match ? match[1] : '需要接送';
+      const sContent = (b.notes.match(shuttleRe) || [])[1] || '';
       const pureAddr = sContent.replace(/\([^)]*\)/g, '').trim();
-
+      const phone = String(b.phone || '').replace(/[^\d+]/g, '');
       return `
         <div class="p-3 bg-brand-50/80 rounded-2xl border border-brand-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
           <div>
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-brand-900 text-sm">${b.name}</span>
-              <span class="font-mono text-gray-500">(${b.phone})</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-brand-900 text-sm">${esc(b.name)}</span>
+              <span class="font-mono text-gray-500">(${esc(b.phone)})</span>
               <span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded-full">${sContent.includes('來回') ? '來回趟' : '單趟'}</span>
+              ${b.time ? `<span class="text-[10px] text-brand-500 font-mono">${esc(b.time)}</span>` : ''}
             </div>
             <div class="text-[11.5px] text-brand-700 mt-1 flex items-center gap-1 font-medium">
-              <i class="fa-solid fa-location-dot text-rose-500"></i> ${pureAddr}
+              <i class="fa-solid fa-location-dot text-rose-500"></i> ${esc(pureAddr)}
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
-            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pureAddr)}" target="_blank" class="px-3 py-1.5 bg-[#8C7355] hover:bg-[#7A6246] text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center gap-1">
+            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pureAddr)}" target="_blank" rel="noopener" class="px-3 py-1.5 bg-[#8C7355] hover:bg-[#7A6246] text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center gap-1">
               <i class="fa-solid fa-diamond-turn-right"></i> 導航
             </a>
-            <a href="tel:${b.phone}" class="px-3 py-1.5 bg-white border border-brand-200 text-brand-800 rounded-xl font-bold text-xs hover:bg-brand-100 transition">
+            <a href="tel:${phone}" class="px-3 py-1.5 bg-white border border-brand-200 text-brand-800 rounded-xl font-bold text-xs hover:bg-brand-100 transition">
               撥號
             </a>
           </div>
@@ -9244,7 +9561,7 @@ async function submitFinalCheckoutAction() {
 
   const txnNumber = typeof generateTransactionId === 'function' 
     ? generateTransactionId() 
-    : `TXN-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.random().toString(36).substring(2,6).toUpperCase()}`;
+    : `TXN-${localDateHyphen().replace(/-/g,'')}-${Math.random().toString(36).substring(2,6).toUpperCase()}`;
   
   const finalPrice = Number(document.getElementById('chk-modal-final-price')?.value || 0);
   const base = Number(document.getElementById('check_custom_base_price')?.value || 0);
@@ -13551,10 +13868,11 @@ function renderStaffManager(prefix = '') {
     <div class="p-3 bg-brand-50/70 rounded-2xl border border-brand-200 flex justify-between items-center text-xs">
       <div>
         <div class="font-bold text-brand-900">${st.name} <span class="text-brand-400 font-mono text-[10px]">(${st.id})</span></div>
-        <div class="text-[10px] text-brand-500 font-mono mt-0.5">登入密碼：<b>${st.pin || '8888'}</b></div>
+        <div class="text-[10px] text-brand-500 mt-0.5">登入密碼：${st.has_pin ? '<b class="text-emerald-700">已設定</b>（為了安全不顯示）' : '<b class="text-rose-600">尚未設定，無法登入</b>'}${st.line_uid ? '・<span class="text-emerald-700">LINE 已綁定</span>' : ''}</div>
       </div>
       <div class="flex items-center gap-1.5">
         <button type="button" onclick="copyStaffWorkspaceLink('${st.id}')" class="px-2.5 py-1 bg-white border border-brand-200 text-brand-800 rounded-lg text-[10.5px] font-bold hover:bg-brand-100 transition">複製工作台</button>
+        <button type="button" onclick="resetStaffPin('${st.id}', '${prefix}')" class="px-2.5 py-1 bg-white border border-brand-200 text-brand-800 rounded-lg text-[10.5px] font-bold hover:bg-brand-100 transition">重設密碼</button>
         <button type="button" onclick="deleteStaffMember(${idx}, '${prefix}')" class="px-2 py-1 bg-rose-50 border border-rose-200 text-rose-700 rounded-lg text-[10.5px] font-bold hover:bg-rose-100 transition">刪除</button>
       </div>
     </div>
@@ -13565,23 +13883,59 @@ function addStaffMember(prefix = '') {
   const isLt = (prefix === 'lt');
   const id = document.getElementById(isLt ? 'lt-new-staff-id' : 'new-staff-id')?.value.trim();
   const name = document.getElementById(isLt ? 'lt-new-staff-name' : 'new-staff-name')?.value.trim();
-  // 資安：沒填密碼時自動產生 6 位隨機碼（不再預設 8888）
+  // 資安：沒填密碼時自動產生 6 位隨機碼（不再預設 8888）；密碼存進資料庫時會加密，之後無法再查看
   const pin = document.getElementById(isLt ? 'lt-new-staff-pin' : 'new-staff-pin')?.value.trim() || String(Math.floor(100000 + Math.random() * 900000));
 
   if (!id || !name) return Swal.fire('請填寫專員編號與姓名', '', 'warning');
+  if (id === 'all') return Swal.fire('「all」是保留編號，請換一個', '', 'warning');
+  if (!/^\d{4,12}$/.test(pin)) return Swal.fire('密碼請設 4～12 位數字', '', 'warning');
 
-  const staffList = backendData.settings?.staffList || [{ id: 'all', name: '不指定', pin: '8888' }];
+  const staffList = backendData.settings?.staffList || [{ id: 'all', name: '不指定', has_pin: false }];
+  if (staffList.some(s => s.id === id)) return Swal.fire('這個專員編號已經存在', '', 'warning');
   staffList.push({ id, name, pin });
   backendData.settings.staffList = staffList;
 
-  directSupabasePatch('store_settings', `store_id=eq.${CURRENT_STORE_ID}`, { staff_list: staffList });
-  renderStaffManager(prefix);
+  saveStaffListOnce(staffList).then(() => {
+    renderStaffManager(prefix);
+    Swal.fire({
+      title: '專員已建立！',
+      html: `<p class="text-sm">請把登入資訊交給 <b>${name}</b>：</p>
+             <div class="mt-3 p-3 rounded-xl bg-brand-50 border border-brand-200 text-left text-sm">專員編號：<b class="font-mono">${id}</b><br>登入密碼：<b class="font-mono text-lg">${pin}</b></div>
+             <p class="text-[11px] text-rose-600 mt-3">⚠️ 密碼只會顯示這一次，關掉後就看不到了（忘記可以按「重設密碼」）</p>`,
+      icon: 'success', confirmButtonColor: '#8C7355'
+    });
+  });
 
   if (document.getElementById(isLt ? 'lt-new-staff-id' : 'new-staff-id')) document.getElementById(isLt ? 'lt-new-staff-id' : 'new-staff-id').value = '';
   if (document.getElementById(isLt ? 'lt-new-staff-name' : 'new-staff-name')) document.getElementById(isLt ? 'lt-new-staff-name' : 'new-staff-name').value = '';
   if (document.getElementById(isLt ? 'lt-new-staff-pin' : 'new-staff-pin')) document.getElementById(isLt ? 'lt-new-staff-pin' : 'new-staff-pin').value = '';
+}
 
-  Swal.fire({ title: '專員已建立！', icon: 'success', timer: 1000, showConfirmButton: false });
+// 送出名冊：明文密碼只送這一次，資料庫加密後回傳的名冊不含密碼，記憶體也立即清掉
+async function saveStaffListOnce(staffList) {
+  try {
+    const rows = await directSupabasePatch('store_settings', `store_id=eq.${CURRENT_STORE_ID}`, { staff_list: staffList });
+    if (rows && rows[0] && Array.isArray(rows[0].staff_list)) backendData.settings.staffList = rows[0].staff_list;
+  } catch (e) { console.warn('專員名冊儲存失敗', e); }
+  (backendData.settings.staffList || []).forEach(s => { delete s.pin; });
+}
+
+async function resetStaffPin(staffId, prefix = '') {
+  const list = backendData.settings?.staffList || [];
+  const st = list.find(s => s.id === staffId);
+  if (!st) return;
+  const { value: pin } = await Swal.fire({
+    title: `重設【${st.name}】的登入密碼`,
+    input: 'text', inputValue: String(Math.floor(100000 + Math.random() * 900000)),
+    inputLabel: '可以直接用系統產生的 6 位數，也可以自己改（4～12 位數字）',
+    inputValidator: v => /^\d{4,12}$/.test(String(v || '').trim()) ? undefined : '請輸入 4～12 位數字',
+    showCancelButton: true, confirmButtonText: '確定重設', cancelButtonText: '取消', confirmButtonColor: '#8C7355'
+  });
+  if (!pin) return;
+  st.pin = String(pin).trim();
+  await saveStaffListOnce(list);
+  renderStaffManager(prefix);
+  Swal.fire({ title: '已重設', html: `<p class="text-sm">新密碼：<b class="font-mono text-lg">${String(pin).trim()}</b></p><p class="text-[11px] text-rose-600 mt-2">只會顯示這一次，請轉告專員</p>`, icon: 'success', confirmButtonColor: '#8C7355' });
 }
 
 function deleteStaffMember(idx, prefix = '') {
@@ -14954,6 +15308,7 @@ function executeA4DailyPrintByRange(startDateStr, endDateStr) {
 }
 
 function exportRevenueReportCSV() {
+  try { adminRpc('log_admin_event', { p_action: 'export_csv', p_summary: '匯出業績 CSV' }).catch(() => {}); } catch (e) {}
   const rows = getFilteredRevenueRecords();
   if (!rows.length) {
     return Swal.fire('查無資料', '目前篩選區間內沒有業績明細可供匯出。', 'info');
