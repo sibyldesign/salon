@@ -376,6 +376,7 @@
             id="name" 
             required 
             placeholder="請輸入您的真實姓名" 
+            onblur="if(document.getElementById('phone')?.value.replace(/\D/g,'').length>=8 && typeof checkCustomerBenefitsByPhone === 'function') checkCustomerBenefitsByPhone();"
             autocomplete="name"
             class="w-full px-4 py-3 rounded-xl border border-brand-200 bg-brand-50/40 text-sm outline-none transition focus:border-theme-primary focus:ring-1 focus:ring-theme-primary"
           >
@@ -518,7 +519,7 @@
               </div>
             </div>
             <div id="box-allergy" class="hidden">
-              <label class="block font-bold text-brand-700 mb-1 text-[11px]">重大病史與過敏體質：</label>
+              <label class="block font-bold text-brand-700 mb-1 text-[11px]">重大病史與過敏體質（選填）：<span class="font-normal text-brand-500">只用於美容與住宿時照顧毛孩，不會另作他用</span></label>
               <input type="text" id="petAllergy" class="w-full p-2 bg-white rounded-xl border border-brand-200 text-xs outline-none" placeholder="無則填無">
             </div>
             <div id="customQuestionsContainer" class="space-y-2 pt-1"></div>
@@ -1060,6 +1061,25 @@
             <label id="front-rules-checkbox-row" class="flex items-center gap-2 pt-1 border-t border-brand-200 cursor-pointer font-bold text-brand-900 text-xs">
               <input type="checkbox" id="agree-rules-checkbox" class="accent-[#8C7355] w-4 h-4 rounded">
               <span>我已詳閱並同意上述門市預約規範</span>
+            </label>
+          </div>
+          <!-- 個人資料蒐集告知（依個資法第 8 條）＋ 行銷推播另外同意 -->
+          <div class="mb-3 text-left text-[11px] text-brand-700 space-y-2">
+            <details class="p-3 bg-white rounded-2xl border border-brand-200">
+              <summary class="cursor-pointer font-bold text-brand-900"><i class="fa-solid fa-shield-halved text-brand-500"></i> 個人資料蒐集告知（點開查看）</summary>
+              <div class="mt-2 space-y-1.5 leading-relaxed">
+                <p><b>蒐集者：</b><span class="privacy-store-name">本店</span></p>
+                <p><b>目的：</b>處理您的預約、提供服務、預約前提醒與聯繫<span class="privacy-pet-only hidden">、毛孩美容與住宿照護</span>。</p>
+                <p><b>蒐集的資料：</b>姓名、手機、LINE 名稱、Email（選填）、預約項目與時間<span class="privacy-pet-only hidden">；毛孩資料，以及您選填的過敏史、病史與照護備註（只用於照顧您的毛孩，不會用於其他用途）</span>。訂金只需回報轉帳後五碼，不會蒐集完整帳號或卡號。</p>
+                <p><b>保存期間：</b>最後一次來店後 3 年，到期由本店確認後刪除；已簽署的定型化契約依法另行保存。</p>
+                <p><b>利用方式：</b>僅供本店營運使用。系統由 Sibyl 數位管家提供雲端服務，資料存放於加密傳輸的雲端資料庫；提醒訊息透過 LINE 官方帳號或 Email 傳送。</p>
+                <p><b>您的權利：</b>可隨時向本店要求查詢、更正或刪除您的資料<span class="privacy-store-contact"></span>。</p>
+                <p>若不提供姓名與手機，將無法完成預約。</p>
+              </div>
+            </details>
+            <label class="flex items-start gap-2 p-3 bg-white rounded-2xl border border-brand-200 cursor-pointer">
+              <input type="checkbox" id="marketing-opt-in" class="accent-[#8C7355] w-4 h-4 mt-0.5 rounded shrink-0">
+              <span><b class="text-brand-900">我願意收到本店的優惠與活動通知</b>（選填，不勾也能正常預約；之後可隨時告知本店取消）</span>
             </label>
           </div>
           <button type="submit" id="subBtn" class="w-full py-4 text-white font-bold rounded-2xl shadow-md text-base tracking-widest transition transform active:scale-95" style="background-color: var(--theme-primary);">
@@ -1649,7 +1669,7 @@ function applyIndustryModeUI(mode) {
         bookingBufferHours: Number(sCfg.booking_buffer_hours ?? 1),
         careText: sCfg.care_text || "服務完成後請保持清潔乾燥。",
         pet_profile_questions: sCfg.pet_profile_questions || [],
-        front_stay_notice: sCfg.front_stay_notice || '',
+        front_stay_notice: String(sCfg.front_stay_notice || '').replace(/\\n/g, '\n'),
         enable_front_stay_notice: sCfg.enable_front_stay_notice !== false,
         lineCardTheme: sCfg.line_card_theme || 'latte',
         depositReportMode: sCfg.deposit_report_mode || 'both',
@@ -1995,7 +2015,7 @@ function promptAddNewPetProfile() {
         </div>
       </div>
       <div>
-        <label class="block font-bold text-brand-700 mb-1 text-[11px]">重大病史與過敏體質：</label>
+        <label class="block font-bold text-brand-700 mb-1 text-[11px]">重大病史與過敏體質（選填）：<span class="font-normal text-brand-500">只用於美容與住宿時照顧毛孩，不會另作他用</span></label>
         <input type="text" id="petAllergy_${petIndex}" class="w-full p-2 bg-brand-50/50 rounded-xl border border-brand-200 text-xs outline-none" placeholder="無則填無">
       </div>
 
@@ -2146,6 +2166,10 @@ function renderStoreUI() {
   // ----------------------------------------------------
   // 3. 門市預約專線電話
   // ----------------------------------------------------
+  // 個資告知：填入店名、聯絡方式；寵物店多一段毛孩健康資料說明
+  document.querySelectorAll('.privacy-store-name').forEach(el => { el.innerText = db.storeName || '本店'; });
+  document.querySelectorAll('.privacy-store-contact').forEach(el => { el.innerText = (db.storePhone && db.storePhone.trim()) ? `（門市電話 ${db.storePhone.trim()}，或於 LINE 官方帳號留言）` : '（可於 LINE 官方帳號留言或來店告知）'; });
+  document.querySelectorAll('.privacy-pet-only').forEach(el => el.classList.toggle('hidden', db.industryType === 'beauty'));
   const storePhoneBox = document.getElementById('store-phone-display');
   const storePhoneVal = document.getElementById('store-phone-val');
   if (storePhoneBox && storePhoneVal) {
@@ -4168,11 +4192,15 @@ async function checkCustomerBenefitsByPhone() {
   const phone = phoneInput.value.trim().replace(/[^0-9]/g, '');
   if (phone.length < 8) return;
 
-  if (phone === lastLoadedPhone) return;
-  lastLoadedPhone = phone;
+  // 個資保護：只輸入手機不會帶出資料；要「手機＋預約姓名」相符，或從 LINE 開啟（UID 相符）才帶入會員資產
+  const nameVal = (document.getElementById('name')?.value || '').trim();
+  const uidVal = (typeof guestLineUid === 'string' && /^U[0-9a-f]{32}$/.test(guestLineUid)) ? guestLineUid : null;
+  const lookupKey = phone + '|' + nameVal + '|' + (uidVal || '');
+  if (lookupKey === lastLoadedPhone) return;
+  lastLoadedPhone = lookupKey;
 
   try {
-    const m = await supabaseRpc('public_member_lookup', { p_store_id: CURRENT_STORE_ID, p_phone: phone });
+    const m = await supabaseRpc('public_member_lookup', { p_store_id: CURRENT_STORE_ID, p_phone: phone, p_name: nameVal || null, p_line_uid: uidVal });
 
     // 【黑名單攔截】（實際阻擋在資料庫端執行，這裡只是提早提示）
     if (m && m.blocked) {
@@ -4187,6 +4215,17 @@ async function checkCustomerBenefitsByPhone() {
     }
 
     const welcomeMsg = document.getElementById('welcome-msg');
+    if (m && m.found && !m.verified) {
+      // 舊客但尚未驗證：提示輸入預約姓名，姓名欄離開時會再查一次
+      const oldBtnU = document.querySelector('.type-btn[onclick*="\'old\'"]');
+      if (oldBtnU) setType('old', oldBtnU);
+      if (welcomeMsg) {
+        welcomeMsg.innerText = '✓ 歡迎回來！請在下方輸入上次預約的姓名，會自動帶入您的會員資料';
+        welcomeMsg.classList.remove('hidden');
+      }
+      return;
+    }
+    if (m && m.rate_limited) return;
     memberData.walletBalance = Number((m && m.wallet_balance) || 0);
     memberData.discountPercent = Number((m && m.member_discount) || 1);
     memberData.packages = (m && m.packages) || [];
@@ -4197,7 +4236,7 @@ async function checkCustomerBenefitsByPhone() {
       if (oldBtn) setType('old', oldBtn);
       if (welcomeMsg) {
         // 資安：只顯示遮罩後的姓名，不再自動帶出 Email、LINE 名稱
-        welcomeMsg.innerText = `✓ 歡迎回來${m.masked_name ? '，' + m.masked_name : ''}！已為您帶入會員資產`;
+        welcomeMsg.innerText = '✓ 歡迎回來！已為您帶入會員資料';
         welcomeMsg.classList.remove('hidden');
       }
     }
@@ -4289,6 +4328,17 @@ async function checkCustomerBenefitsByPhone() {
         }
       }
     } catch (e) { console.warn('LIFF 略過（非 LINE 環境開啟）'); }
+
+    // 從店家官方帳號「預約／價目／活動」卡片點進來：帶有官方帳號簽發的 LINE 身分憑證，
+    // 以這個 UID 為準（店家官方帳號只能推播給它自己看到的 UID）
+    const lt = urlParams.get('lt');
+    if (lt && CURRENT_STORE_ID) {
+      try {
+        const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'verifyLineLink', store_id: CURRENT_STORE_ID, lt }) }).then(x => x.json());
+        if (r && r.status === 'SUCCESS' && isValidLineUid(r.uid)) { guestLineUid = r.uid; customerLineUid = r.uid; }
+      } catch (e) { console.warn('LINE 身分憑證驗證略過'); }
+    }
   }
 
   // ========================================================
@@ -5010,7 +5060,8 @@ document.getElementById('bookForm').onsubmit = async function(e) {
     const lineValNow = document.getElementById('lineName')?.value.trim() || '';
     supabaseRpc('public_upsert_customer', {
       p_store_id: CURRENT_STORE_ID, p_phone: phoneVal, p_name: nameVal, p_email: emailVal || '',
-      p_line_name: lineValNow, p_line_uid: finalGuestLineUid
+      p_line_name: lineValNow, p_line_uid: finalGuestLineUid,
+      p_marketing: !!document.getElementById('marketing-opt-in')?.checked
     }).catch(() => {});
 
     // 毛孩檔案同步（依「手機 + 毛孩名」比對，不重複建立）
