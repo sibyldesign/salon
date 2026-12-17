@@ -12,7 +12,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700;900&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
   /* Swal 棕色主題覆蓋 */
   .swal2-popup { border-radius: 1.5rem !important; }
@@ -999,17 +998,6 @@
         </div>
       </div>
 
-      <div class="line-bind-card">
-        <div style="font-size:12.5px">
-          <div style="font-weight:800;color:var(--ink)">LINE 身分一鍵連動（建議綁定）</div>
-          <div style="color:var(--muted);font-size:11.5px">授權後自動帶入稱呼與 UID，日後新預約直接推播至手機</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span id="line-auth-badge" class="line-bind-badge">未連動</span>
-          <button type="button" id="lineBindBtn" class="line-bind-btn"><i class="fa-brands fa-line"></i> <span id="line-auth-btn-text">一鍵連動 LINE</span></button>
-        </div>
-      </div>
-
       <div class="summary-bar">
         <span class="lbl">您選擇的方案</span>
         <span class="val" id="selectedPlanSummary">美業｜標準買斷版 NT$ 13,800（信用卡 3 期 / ATM 轉帳）</span>
@@ -1036,7 +1024,9 @@
       <p><b>1. 第三方金流與定期定額授權：</b>本服務全面透過 PAYUNi (統一金流) 官方加密平台進行交易。選用【月繳體驗方案】之客戶，即代表同意授權商店【Sibyl Design】透過 PAYUNi 平台綁定信用卡進行日後續期付款（固定於每月 10 號定期扣款），扣款成立後將收到 PAYUNi 官方發送之「續期收款-訂單成立」信件；電子發票亦將自動開立並寄發至信箱。PayUni 是統一企業集團旗下統一數網股份有限公司的第三方支付品牌。</p>
       <p><b>2. 數位服務開通：</b>本系統為雲端 SaaS 軟體授權服務，付款完成後系統將即時建立專屬資料庫與後台管理入口，依消保法第 19 條規定，屬於「非以有形媒介提供之數位內容線上服務」，一經開通即完成履約。</p>
       <p><b>3. 退費與終止政策：</b>自開通日起算 7 日內，若系統遭遇重大功能缺陷且經技術客服協助後仍無法排除者，得申請全額退還該期款項。月繳客戶可隨時聯繫官方客服或於官方 LINE（@480kqjoj）告知店名，由技術人員於後台協助停止下期定期扣款。</p>
-      <p><b>4. 資料安全保護：</b>本系統採用 Google 雲端與 Supabase 企業級無伺服器架構，全站全程採用 TLS/SSL 銀行級高規格加密傳輸，無傳統主機後門風險，您與顧客填寫之預約排程及店內資料受到完整隱私保護，本公司絕不向任何第三方出售、洩漏或挪作他用。</p>
+      <p><b>4. 資料處理與保護：</b>顧客資料只用於貴店營運；Sibyl 不出售、不用於自己的行銷，也不拿來訓練 AI。各店資料在資料庫層彼此隔離，傳輸全程加密，後台密碼加密保存，修改匯款資訊、刪除與匯出等重要操作都會留下紀錄。資料會經過的服務：Supabase（資料庫與檔案）、Google Apps Script（通知處理）、LINE（推播）、Resend（Email），以及僅處理貴店付給 Sibyl 費用的 PAYUNi。</p>
+      <p><b>5. 資安事件通知與責任分工：</b>若發生可能影響貴店顧客資料的資安事件，Sibyl 會在知悉後 72 小時內通知貴店，說明影響範圍與處理方式，並協助貴店通知顧客。Sibyl 負責系統安全與資料處理；貴店負責自行設定的價格、文案與服務內容的真實性，以及與顧客之間的消費爭議。</p>
+      <p><b>6. 停用與資料返還：</b>停用或解約後，資料保留 30 天，期間可登入後台下載全部資料；30 天後永久刪除（含照片等雲端檔案），無法復原。</p>
     </div>
   </section>
 
@@ -1246,6 +1236,20 @@
   }
 
   var LIFF_ID = "2011183690-A3PkQLO3";
+  // LINE 連動：先確實完成初始化；失敗時說明原因，不讓客人卡住（這步是選填）
+  var __liffInitP = null, __liffErr = '';
+  function ensureLiff(){
+    if(typeof liff === 'undefined'){ __liffErr = 'LINE SDK 未載入'; return Promise.resolve(false); }
+    if(!__liffInitP){ __liffInitP = liff.init({ liffId: LIFF_ID }).then(function(){ return true; }).catch(function(e){ __liffErr = String(e && e.message || e); return false; }); }
+    return __liffInitP;
+  }
+  async function ensureLiffOrWarn(){
+    if(await ensureLiff()) return true;
+    Swal.fire({ icon: 'info', title: 'LINE 暫時無法連動', confirmButtonColor: '#8C7355',
+      html: '<p style="font-size:13px">這一步是選填，可以直接略過、繼續填寫下單資料，不影響開通。</p><p style="font-size:11px;color:#999;margin-top:8px">' + String(__liffErr).replace(/[<>&]/g,'') + '</p>' });
+    return false;
+  }
+
 
   var currentVer = 'beauty';
   var selectedPlanKey = 'beauty_std';
@@ -1502,7 +1506,7 @@
   async function initLiffAuth(){
     if(typeof liff === 'undefined') return;
     try{
-      await liff.init({ liffId: LIFF_ID });
+      if (!(await ensureLiff())) return;
       if(liff.isLoggedIn()){
         var profile = await liff.getProfile();
         buyerLineUid = profile.userId;
@@ -1517,12 +1521,13 @@
     }catch(e){}
   }
 
-  function handleRebindLineOwner(){
+  async function handleRebindLineOwner(){
     if(typeof liff === 'undefined'){
       return Swal.fire('LINE SDK 未載入', '請確認網路連線或於手機開啟', 'warning');
     }
+    if (!(await ensureLiffOrWarn())) return;
     if(!liff.isLoggedIn()){
-      liff.login({ redirectUri: window.location.href });
+      liff.login({ redirectUri: location.origin + location.pathname + location.search });
     } else {
       liff.getProfile().then(function(profile){
         buyerLineUid = profile.userId;
