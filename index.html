@@ -1206,7 +1206,7 @@
   <div class="w-16 h-16 bg-brand-100 text-theme-primary rounded-full flex items-center justify-center text-2xl mb-4 shadow-sm">
     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
   </div>
-  <h2 class="text-xl font-bold text-brand-900 mb-2">預約申請已送出！</h2>
+  <h2 class="text-xl font-bold text-brand-900 mb-2" id="successScreenTitle">預約申請已送出！</h2>
   <p class="text-xs text-brand-500 mb-4 leading-relaxed" id="successScreenMsg">店家確認排程後會立即與您聯繫確認❤️</p>
   <!-- 改為返回上一頁 -->
   <button type="button" class="px-8 py-3 bg-theme-primary text-white text-xs font-bold rounded-full shadow-md transition hover:opacity-90" onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.reload(); }">
@@ -1646,7 +1646,8 @@ function applyIndustryModeUI(mode) {
         type: s.service_type || s.type || "Group_A",
         price: s.price !== undefined ? String(s.price) : "0",
         isAddon: s.is_addon === true || s.isAddon === true,
-        sortOrder: s.sort_order || 0
+        sortOrder: s.sort_order || 0,
+        story: String(s.story_text || '').trim()
       })) : DEFAULT_SERVICES;
 
       Object.assign(db, {
@@ -2976,6 +2977,20 @@ function renderHotelTimeGrid(type, dateStr) {
     calculateBoardingDaysAndPrice();
   }
 
+  // 價目表情境文案：客人點「看介紹」才展開，不影響勾選
+  function showServiceStory(id) {
+    const s = (db.services || []).find(x => String(x.id) === String(id));
+    if (!s || !s.story) return;
+    const esc = v => String(v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const priceLine = (db.enableShowPrice !== false) ? `<div style="margin-top:14px;font-weight:800">NT$ ${esc(s.price)}｜約 ${esc(s.duration)} 分鐘</div>` : '';
+    Swal.fire({
+      title: esc(s.name),
+      html: `<div style="text-align:left;white-space:pre-wrap;line-height:1.75;font-size:14.5px">${esc(s.story)}</div>${priceLine}`,
+      confirmButtonText: '我知道了', confirmButtonColor: 'var(--theme-primary, #8C7355)'
+    });
+  }
+  window.showServiceStory = showServiceStory;
+
   function renderServices() {
     const svcGrid = document.getElementById('service-grid');
     const pet1SvcGrid = document.getElementById('pet1-service-grid');
@@ -3024,6 +3039,7 @@ function renderHotelTimeGrid(type, dateStr) {
                         <div class="flex items-center gap-1.5 flex-wrap">
                           ${isAddon ? '<span class="text-[9.5px] text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded font-bold shrink-0">[加購]</span>' : ''}
                           <span class="font-bold text-brand-900 text-xs">${s.name}</span>
+                          ${s.story ? `<button type="button" onclick="event.preventDefault();event.stopPropagation();showServiceStory('${s.id}')" class="text-[10px] font-bold text-theme-primary underline underline-offset-2 px-1 py-0.5">看介紹</button>` : ''}
                         </div>
                         <div class="text-[10.5px] text-brand-400 font-mono mt-0.5">
                           <i class="fa-regular fa-clock text-[10px] mr-0.5"></i>${s.duration} 分鐘
@@ -3064,6 +3080,7 @@ function renderHotelTimeGrid(type, dateStr) {
                   <div class="flex items-center gap-2 flex-1 pr-2">
                     <input type="checkbox" class="pet-1-svc rounded accent-theme-primary shrink-0" value="${s.name}" data-price="${s.price}" onchange="updateCheckoutSummary()">
                     <span class="font-bold text-brand-900">${s.name}</span>
+                    ${s.story ? `<button type="button" onclick="event.preventDefault();event.stopPropagation();showServiceStory('${s.id}')" class="text-[10px] font-bold text-theme-primary underline underline-offset-2 px-1">看介紹</button>` : ''}
                   </div>
                   ${priceHtml}
                 </label>
@@ -5132,10 +5149,26 @@ document.getElementById('bookForm').onsubmit = async function(e) {
           if (dr && dr.success) notifyBackend('depositReported', { bookingId: newBookingId });
         }
         document.getElementById('booking-ui').style.display = 'none';
+        // 依後台「預約審核」設定顯示文字
+        try {
+          const need = db.enableAuditBooking !== false;
+          const t = document.getElementById('successScreenTitle');
+          const m = document.getElementById('successScreenMsg');
+          if (t) t.textContent = need ? '已送出預約申請！' : '已成功預約！';
+          if (m) m.textContent = need ? '待店家回覆確認後，將與您聯繫❤️' : '店家已收到您的預約，期待為您服務❤️';
+        } catch (e) {}
         document.getElementById('success-screen').classList.remove('hidden');
       });
     } else {
       document.getElementById('booking-ui').style.display = 'none';
+      // 依後台「預約審核」設定顯示文字
+      try {
+        const need = db.enableAuditBooking !== false;
+        const t = document.getElementById('successScreenTitle');
+        const m = document.getElementById('successScreenMsg');
+        if (t) t.textContent = need ? '已送出預約申請！' : '已成功預約！';
+        if (m) m.textContent = need ? '待店家回覆確認後，將與您聯繫❤️' : '店家已收到您的預約，期待為您服務❤️';
+      } catch (e) {}
       document.getElementById('success-screen').classList.remove('hidden');
     }
 
@@ -5324,7 +5357,8 @@ function renderIntelligentAvailableSlots(targetStaffId = 'all') {
   const [eH, eM] = endTime.split(':').map(Number);
 
   const standardSlots = [];
-  for (let m = sH * 60 + sM; m < eH * 60 + eM; m += interval) {
+  // 最後接單時間要包含在內（例如 19:00 開放到 19:00 才對）
+  for (let m = sH * 60 + sM; m <= eH * 60 + eM; m += interval) {
     standardSlots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   }
 
