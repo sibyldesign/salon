@@ -91,6 +91,12 @@ body.nav-hidden footer {
     }
 
   </style>
+
+<style>
+  /* 業主端通知「含接單/婉拒按鈕」在審核未開時灰掉 */
+  .one-click-disabled { opacity: .45; pointer-events: none; }
+  .one-click-disabled::after { content: '　須先開啟上方「預約審核」'; display: block; font-size: 10px; color: #b45309; font-weight: 700; margin-top: 2px; }
+</style>
 </head>
 <body class="bg-brand-50 text-brand-900 antialiased pb-32">
 
@@ -748,6 +754,17 @@ body.nav-hidden footer {
             <span class="text-[10px] text-brand-400">大容量洗劑可留空，或填寫單次扣除量 (例: 50ml)</span>
           </div>
           <div id="svc-material-checkboxes-container" class="space-y-1.5 max-h-48 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- 價目表情境文案（訂閱版內建；買斷版需總管開通） -->
+        <div id="svc-story-box" class="p-3.5 bg-[#FBF6EE] rounded-2xl border border-[#E6D9CA] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="svc-story" class="text-[11px] font-bold text-brand-900"><i class="fa-solid fa-feather-pointed text-[#8C7355]"></i> 價目表情境文案（顯示在預約頁，客人點「看介紹」）</label>
+            <a href="https://claude.ai/artifact/8hTtD8QFBea2TgXQEQUeQJ" target="_blank" rel="noopener" class="shrink-0 px-3 py-1.5 bg-[#8C7355] hover:bg-[#7A6246] text-white rounded-xl text-[11px] font-bold">開啟文案工具</a>
+          </div>
+          <textarea id="svc-story" rows="5" maxlength="2000" class="w-full p-2.5 rounded-xl border border-brand-200 text-xs bg-white outline-none leading-relaxed" placeholder="用文案工具寫好後貼到這裡；留空就不顯示。"></textarea>
+          <p id="svc-story-warn" class="hidden text-[10.5px] text-rose-700 font-bold"></p>
+          <p class="text-[10px] text-brand-500 leading-relaxed">美容業不能寫醫療效果：避免「治療、療效、根治、永久、保證、最、第一」等字。文案工具用的是你自己的 Claude 帳號。</p>
         </div>
 
         <!-- 加購與上下架設定 -->
@@ -1815,14 +1832,6 @@ body.nav-hidden footer {
         </label>
       </div>
 
-      <!-- 4. LINE 一鍵接單與婉拒卡片 -->
-      <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
-        <span class="font-bold text-brand-800">4. 啟用 LINE 一鍵接單與婉拒卡片</span>
-        <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
-          <input type="checkbox" id="lt-toggle-line-one-click" class="sr-only peer" checked>
-          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-500"></div>
-        </label>
-      </div>
     </div>
   </div>
 
@@ -2122,7 +2131,7 @@ body.nav-hidden footer {
     <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
       <div>
         <span class="font-bold text-brand-900 block">2. 啟用 新預約主動推播至【業主個人 LINE】(含接單/婉拒按鈕)</span>
-        <span class="text-[10px] text-brand-500">（連動：需同時開啟「預約審核機制」才生效。可直接於手機 LINE 點擊審核接單）</span>
+        <span class="text-[10px] text-brand-500">（需先開啟上方「預約審核機制」才有作用；開啟後，新預約卡片會有「接單／婉拒」按鈕）</span>
       </div>
       <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
         <input type="checkbox" id="lt-cfg-toggle-line-one-click" class="sr-only peer" checked>
@@ -2845,7 +2854,7 @@ body.nav-hidden footer {
     <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
       <div>
         <span class="font-bold text-brand-900 block">2. 啟用 新預約主動推播至【業主個人 LINE】(含接單/婉拒按鈕)</span>
-        <span class="text-[10px] text-brand-500">（連動：需同時開啟「預約審核機制」才生效。可直接於手機 LINE 點擊審核接單）</span>
+        <span class="text-[10px] text-brand-500">（需先開啟上方「預約審核機制」才有作用；開啟後，新預約卡片會有「接單／婉拒」按鈕）</span>
       </div>
       <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-2">
         <input type="checkbox" id="cfg-toggle-line-one-click" class="sr-only peer" checked onchange="const m=document.getElementById('cfg-toggle-line-one-click-2'); if(m) m.checked=this.checked;">
@@ -3152,6 +3161,15 @@ body.nav-hidden footer {
         <div class="space-y-2 pt-2 border-t border-brand-100">
           <div class="font-bold text-brand-800 text-[11px]">會員行銷與展示模組：</div>
 
+          <!-- 加購：服務紀錄照（總管開通後才出現） -->
+          <div id="cfg-row-service-photos" class="hidden flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
+            <span><span class="font-bold text-brand-900 block">啟用 服務紀錄照（加購）</span><span class="text-[10px] text-brand-500">預約卡片可拍照存下款式、長度、配方，每筆最多 6 張</span></span>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="cfg-toggle-service-photos" class="sr-only peer" checked>
+              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-500"></div>
+            </label>
+          </div>
+
           <!-- 會員儲值金 -->
           <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
             <span class="font-bold text-brand-900">啟用 會員儲值金系統</span>
@@ -3259,14 +3277,6 @@ body.nav-hidden footer {
             </label>
           </div>
 
-          <!-- LINE 一鍵接單與婉拒卡片 -->
-          <div class="flex items-center justify-between p-3 bg-brand-50/60 rounded-2xl border border-brand-200/80">
-            <span class="font-bold text-brand-900">啟用 LINE 一鍵接單與婉拒卡片</span>
-            <label class="relative inline-flex items-center cursor-pointer shrink-0">
-              <input type="checkbox" id="cfg-toggle-line-one-click-2" onchange="const m=document.getElementById('cfg-toggle-line-one-click'); if(m) m.checked=this.checked;" class="sr-only peer" checked>
-              <div class="w-11 h-6 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-500"></div>
-            </label>
-          </div>
         </div>
       </div>
 
@@ -5443,7 +5453,9 @@ async function fetchDataAndRender() {
           created_at: b.created_at || '',
           pet_type: b.pet_type || '小型犬',
           self_food: b.self_food !== false,
-          transaction_no: b.transaction_no || ''
+          transaction_no: b.transaction_no || '',
+          service_photos: Array.isArray(b.service_photos) ? b.service_photos : [],
+          service_record: (b.service_record && typeof b.service_record === 'object') ? b.service_record : {}
         };
       }) : [],
 
@@ -5468,7 +5480,8 @@ async function fetchDataAndRender() {
           assigned_staff: Array.isArray(s.assigned_staff) ? s.assigned_staff : (s.assigned_staff ? [s.assigned_staff] : ['all']),
           required_resource: s.required_resource || s.resource || 'none',
           isActive: s.is_active !== false && s.isActive !== false,
-          materials: Array.isArray(s.materials) ? s.materials : (s.material_name && s.material_name !== 'none' ? [{ name: s.material_name, dosage: s.material_dosage || '50ml' }] : [])
+          materials: Array.isArray(s.materials) ? s.materials : (s.material_name && s.material_name !== 'none' ? [{ name: s.material_name, dosage: s.material_dosage || '50ml' }] : []),
+          story: s.story_text || ''
         };
       }) : [],
 
@@ -5582,6 +5595,7 @@ async function fetchDataAndRender() {
         enable_cust_notes: sCfg.enable_cust_notes ?? true,
         enableWallet: sCfg.enable_wallet ?? true,
         enable_wallet: sCfg.enable_wallet ?? true,
+        enable_service_photos: sCfg.enable_service_photos ?? true,
         enablePackages: sCfg.enable_packages ?? true,
         enable_packages: sCfg.enable_packages ?? true,
         enableCoupons: sCfg.enable_coupons ?? true,
@@ -5653,6 +5667,8 @@ async function fetchDataAndRender() {
 
     loadMarketingCenter();
     loadAdminReviews();
+    applyPriceCopyGating();
+  syncOneClickWithAudit();
     renderUploadSlots();
     renderUploadSlots('lt');
     renderInventoryList();
@@ -7569,6 +7585,7 @@ function renderSingleCardHTML(a) {
           ${lineShareBtnHtml}
           ${blacklistBtnHtml}
           ${signBtnHtml}
+          ${hasServicePhotoModule() ? `<button type="button" onclick="openServiceRecord('${a.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 bg-[#F3EADF] hover:bg-[#E9DCCB] text-[#5C3C26] rounded-lg text-[10.5px] font-bold shadow-xs"><i class="fa-solid fa-camera text-[10px]"></i> 服務紀錄${(a.service_photos || []).length ? ` (${a.service_photos.length})` : ''}</button>` : ''}
           ${receiptBtnHtml}
           ${isPetMode && petName ? `
             <button type="button" onclick="sendUpcomingNotice('${a.name}', '${petName}', '${a.phone}', '${a.date}', '${a.time}')" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg font-bold text-[10.5px]">提醒預約</button>
@@ -8608,6 +8625,7 @@ function editServiceItem(id) {
   if (activeCheckbox) activeCheckbox.checked = isActive;
   
   renderBOMCheckboxes(s.materials || []);
+  const storyEl = document.getElementById('svc-story'); if (storyEl) storyEl.value = s.story || '';
   document.getElementById('svc-form-title').innerText = `修改服務項目【${s.name}】`;
   document.getElementById('svc-cancel-btn').classList.remove('hidden');
   
@@ -8623,6 +8641,7 @@ function editServiceItem(id) {
   document.getElementById('svc-type').value = 'Group_B'; // 預設為 Group B
   document.getElementById('svc-is-addon').checked = false;
   document.getElementById('svc-is-active').checked = true;
+  const storyEl = document.getElementById('svc-story'); if (storyEl) storyEl.value = '';
 
   // 🌟 收合 Group A 人數設定
   const capBox = document.getElementById('group-a-capacity-box');
@@ -8716,6 +8735,17 @@ async function saveServiceItem() {
     is_addon: isAddon,
     materials: selectedBOM
   };
+  // 情境文案：有權限才寫入（沒權限的買斷店家不動原本的內容）
+  const storyEl = document.getElementById('svc-story');
+  const storyText = storyEl ? storyEl.value.trim().slice(0, 2000) : '';
+  if (hasPriceCopyModule() && storyEl) {
+    const hits = PRICE_COPY_BANNED.filter(w => storyText.includes(w));
+    if (hits.length) {
+      const g = await Swal.fire({ icon: 'warning', title: '文案有法規風險的字', html: `<p class="text-sm">「${hits.map(escapeHtml).join('」「')}」可能被認為是醫療或誇大廣告。<br>要先回去修改嗎？</p>`, showCancelButton: true, confirmButtonText: '回去修改', cancelButtonText: '照樣儲存', confirmButtonColor: '#8C7355' });
+      if (g.isConfirmed) { storyEl.focus(); return; }
+    }
+    payload.story_text = storyText;
+  }
 
   try {
     let savedId = id;
@@ -8754,7 +8784,8 @@ async function saveServiceItem() {
       assigned_staff: assignedStaff.length > 0 ? assignedStaff : ['all'],
       isActive: isActive,
       isAddon: isAddon,
-      materials: selectedBOM
+      materials: selectedBOM,
+      story: (hasPriceCopyModule() && storyEl) ? storyText : ((backendData.services || []).find(x => String(x.id) === String(savedId)) || {}).story || ''
     };
 
     if (!backendData.services) backendData.services = [];
@@ -12244,6 +12275,8 @@ function populateSettings() {
   setCheck('cfg-toggle-show-price', s.enable_show_price ?? s.enableShowPrice, true);
   setCheck('cfg-toggle-cust-notes', s.enable_cust_notes ?? s.enableCustNotes, true);
   setCheck('cfg-toggle-wallet', s.enable_wallet ?? s.enableWallet, true);
+  setCheck('cfg-toggle-service-photos', s.enable_service_photos ?? true, true);
+  document.getElementById('cfg-row-service-photos')?.classList.toggle('hidden', !((backendData.storeInfo?.allowed_modules || []).includes('service_photos')));
   setCheck('cfg-toggle-packages', s.enable_packages ?? s.enablePackages, true);
   setCheck('cfg-toggle-coupons', s.enable_coupons ?? s.enableCoupons, true);
   setCheck('cfg-toggle-reviews', s.enable_reviews ?? s.enableReviews, true);
@@ -12394,6 +12427,7 @@ async function saveStoreSettings() {
     enable_show_price: getCheck('cfg-toggle-show-price'),
     enable_cust_notes: getCheck('cfg-toggle-cust-notes'),
     enable_wallet: getCheck('cfg-toggle-wallet'),
+    enable_service_photos: getCheck('cfg-toggle-service-photos'),
     enable_packages: getCheck('cfg-toggle-packages'),
     enable_coupons: getCheck('cfg-toggle-coupons'),
     enable_reviews: getCheck('cfg-toggle-reviews'),
@@ -14751,6 +14785,176 @@ async function handleAdminManualRefresh(btn) {
   window.addEventListener('focus', check);
 })();
 
+
+// ==========================================
+// 加購模組：服務紀錄照（總管開通 service_photos；訂閱版另可在設定關閉）
+// 價目表情境文案：訂閱版內建；買斷版需總管開通 price_copy
+// ==========================================
+const PRICE_COPY_BANNED = ['治療','療效','根治','消炎','殺菌','永久','保證','100%','無副作用','醫療級','最有效','最好','第一','唯一','生髮','瘦身','減肥','排毒','去痘','除斑'];
+function hasServicePhotoModule() {
+  const allowed = backendData.storeInfo?.allowed_modules || [];
+  if (!allowed.includes('service_photos')) return false;
+  return isStoreLifetime() ? true : (backendData.settings?.enable_service_photos !== false);
+}
+function hasPriceCopyModule() {
+  return isStoreLifetime() ? (backendData.storeInfo?.allowed_modules || []).includes('price_copy') : true;
+}
+function applyPriceCopyGating() {
+  const box = document.getElementById('svc-story-box');
+  if (box) box.style.display = hasPriceCopyModule() ? '' : 'none';
+}
+
+const SERVICE_RECORD_FIELDS = {
+  '美甲': [['款式', '單色,法式,漸層,貓眼,手繪,跳色,鑲鑽'], ['長度', '短,中,長,延甲'], ['色號', ''], ['保固天數', '3,5,7']],
+  '美睫': [['款式', '自然,濃密,混搭,嬰兒彎'], ['捲度', 'J,B,C,D,L'], ['長度 mm', '8,9,10,11,12'], ['粗細', '0.07,0.10,0.12,0.15'], ['膠', ''], ['施作後反應', '無,眼睛微紅,流淚']],
+  '美髮': [['服務', '剪,染,燙,護,頭皮'], ['染膏配方與比例', ''], ['燙劑／捲度', ''], ['剪後長度', '']],
+  '皮膚': [['膚況', '乾,油,混合,泛紅,敏感'], ['使用產品', ''], ['客人反應', '無,微紅,刺癢']],
+  '紋繡': [['部位', '眉,眼線,唇,髮際線'], ['色料', ''], ['下次補色日', '']],
+  '寵美': [['刀號／剃毛長度', ''], ['造型', ''], ['皮膚狀況', '正常,紅疹,傷口,跳蚤,毛結'], ['行為', '乖巧,緊張,會咬,怕吹風']]
+};
+function guessServiceTrade(a) {
+  const mode = backendData.settings?.industryMode;
+  if (mode === 'pet_grooming' || mode === 'pet_hotel') return '寵美';
+  const t = String(a.service || '');
+  if (/甲/.test(t)) return '美甲';
+  if (/睫/.test(t)) return '美睫';
+  if (/眉|紋|繡|唇|眼線/.test(t)) return '紋繡';
+  if (/髮|剪|染|燙|頭皮/.test(t)) return '美髮';
+  if (/臉|膚|保養|清粉刺|SPA/i.test(t)) return '皮膚';
+  return '美甲';
+}
+function compressImageFile(file, max = 1280, q = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const r = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? resolve(new File([b], 'photo.jpg', { type: 'image/jpeg' })) : reject(new Error('壓縮失敗')), 'image/jpeg', q);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這個檔案不是圖片')); };
+    img.src = url;
+  });
+}
+
+async function openServiceRecord(id) {
+  const a = (backendData.appointments || []).find(x => String(x.id) === String(id));
+  if (!a) return Swal.fire('找不到這筆預約', '', 'error');
+  if (!hasServicePhotoModule()) return Swal.fire('尚未開通', '「服務紀錄照」是加購模組，請聯繫 Sibyl 開通。', 'info');
+  const rec = Object.assign({}, a.service_record || {});
+  let photos = (a.service_photos || []).slice();
+  const removed = [];
+  let trade = rec.trade || guessServiceTrade(a);
+  const isPet = trade === '寵美';
+  const tradeOpts = isPet ? ['寵美'] : ['美甲', '美睫', '美髮', '皮膚', '紋繡'];
+  const history = (backendData.appointments || [])
+    .filter(x => x.id !== a.id && x.phone && x.phone === a.phone && ((x.service_photos || []).length || Object.keys(x.service_record || {}).length))
+    .sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 8);
+
+  const fieldsHtml = () => (SERVICE_RECORD_FIELDS[trade] || []).map(([label, opts], i) => `
+    <label class="block text-[11px] font-bold text-brand-800 mt-2">${escapeHtml(label)}</label>
+    <input class="sr-field w-full p-2 rounded-xl border border-brand-200 text-sm bg-white" data-k="${escapeHtml(label)}" list="sr-dl-${i}" value="${escapeHtml(rec[label] || '')}">
+    ${opts ? `<datalist id="sr-dl-${i}">${opts.split(',').map(o => `<option value="${escapeHtml(o)}">`).join('')}</datalist>` : ''}`).join('');
+  const photosHtml = () => photos.map((u, i) => `
+    <div class="relative aspect-square rounded-xl overflow-hidden border border-brand-200 bg-brand-50">
+      <a href="${escapeHtml(u)}" target="_blank" rel="noopener"><img src="${escapeHtml(u)}" class="w-full h-full object-cover" loading="lazy" alt="服務紀錄照 ${i + 1}"></a>
+      <button type="button" data-rm="${i}" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/60 text-white text-xs" aria-label="刪除這張">✕</button>
+    </div>`).join('') + (photos.length < 6 ? `
+    <label class="aspect-square rounded-xl border-2 border-dashed border-brand-300 flex flex-col items-center justify-center text-brand-500 text-[11px] font-bold cursor-pointer">
+      <i class="fa-solid fa-camera text-lg mb-1"></i>拍照／選圖<span class="font-normal">還可 ${6 - photos.length} 張</span>
+      <input type="file" id="sr-file" accept="image/*" multiple class="hidden">
+    </label>` : '');
+  const historyHtml = history.length ? `<div class="mt-4 pt-3 border-t border-brand-100">
+      <div class="text-[11px] font-bold text-brand-900 mb-2">這位客人之前的紀錄</div>
+      ${history.map(h => `<div class="mb-3">
+        <div class="text-[11px] text-brand-600 font-bold">${escapeHtml(h.date)}｜${escapeHtml(h.service)}</div>
+        <div class="text-[11px] text-brand-800">${Object.entries(h.service_record || {}).filter(([k, v]) => v && k !== 'trade').map(([k, v]) => `${escapeHtml(k)}：${escapeHtml(v)}`).join('　')}</div>
+        <div class="flex gap-1.5 overflow-x-auto mt-1">${(h.service_photos || []).map(u => `<a href="${escapeHtml(u)}" target="_blank" rel="noopener" class="shrink-0"><img src="${escapeHtml(u)}" class="w-16 h-16 object-cover rounded-lg border border-brand-200" loading="lazy" alt="過去紀錄照"></a>`).join('')}</div>
+      </div>`).join('')}</div>` : '';
+
+  const collect = () => { document.querySelectorAll('.sr-field').forEach(el => { rec[el.dataset.k] = el.value.trim(); }); const n = document.getElementById('sr-note'); if (n) rec['備註'] = n.value.trim(); };
+  const paint = () => {
+    const g = document.getElementById('sr-photos'); if (g) g.innerHTML = photosHtml();
+    const f = document.getElementById('sr-fields'); if (f) f.innerHTML = fieldsHtml();
+    bind();
+  };
+  const bind = () => {
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { collect(); removed.push(photos.splice(Number(b.dataset.rm), 1)[0]); paint(); });
+    const fi = document.getElementById('sr-file');
+    if (fi) fi.onchange = async () => {
+      collect();
+      const files = Array.from(fi.files || []).slice(0, 6 - photos.length);
+      if (!files.length) return;
+      const st = document.getElementById('sr-status'); if (st) st.textContent = `上傳中 0 / ${files.length}…`;
+      let done = 0;
+      for (const f of files) {
+        try { const small = await compressImageFile(f); photos.push(await uploadToSupabaseStorage(small, 'service_photos')); }
+        catch (e) { if (st) st.textContent = '有一張沒上傳成功：' + e.message; }
+        done++; if (st) st.textContent = `上傳中 ${done} / ${files.length}…`;
+      }
+      if (st) st.textContent = Array.from(fi.files || []).length > files.length ? '每筆最多 6 張，多的沒有上傳。記得按「儲存紀錄」。' : '上傳好了，記得按「儲存紀錄」。';
+      paint();
+    };
+    const ts = document.getElementById('sr-trade');
+    if (ts) ts.onchange = () => { collect(); trade = ts.value; paint(); };
+  };
+
+  const r = await Swal.fire({
+    title: `服務紀錄｜${escapeHtml(a.name || '')}`,
+    width: 560,
+    html: `<div class="text-left text-xs">
+      <div class="text-[11px] text-brand-500 mb-2">${escapeHtml(a.date)} ${escapeHtml(a.time)}｜${escapeHtml(a.service)}</div>
+      <div id="sr-photos" class="grid grid-cols-3 gap-2"></div>
+      <p id="sr-status" class="text-[11px] text-brand-500 mt-1.5">照片會自動縮小再上傳。拍到客人臉時，請先取得客人同意。</p>
+      ${tradeOpts.length > 1 ? `<label class="block text-[11px] font-bold text-brand-800 mt-3">紀錄類型</label>
+      <select id="sr-trade" class="w-full p-2 rounded-xl border border-brand-200 text-sm bg-white">${tradeOpts.map(t => `<option ${t === trade ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
+      <div id="sr-fields"></div>
+      <label class="block text-[11px] font-bold text-brand-800 mt-2">備註</label>
+      <textarea id="sr-note" rows="2" maxlength="300" class="w-full p-2 rounded-xl border border-brand-200 text-sm bg-white">${escapeHtml(rec['備註'] || '')}</textarea>
+      ${historyHtml}
+    </div>`,
+    showCancelButton: true, confirmButtonText: '儲存紀錄', cancelButtonText: '取消', confirmButtonColor: '#8C7355',
+    didOpen: paint,
+    preConfirm: () => { collect(); return true; }
+  });
+  if (!r.isConfirmed) return;
+  rec.trade = trade;
+  Object.keys(rec).forEach(k => { if (rec[k] === '') delete rec[k]; });
+  try {
+    Swal.fire({ title: '儲存中…', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/bookings?id=eq.${encodeURIComponent(a.id)}`, {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ service_photos: photos.slice(0, 6), service_record: rec })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    a.service_photos = photos.slice(0, 6); a.service_record = rec;
+    if (removed.length) fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'deleteCustomerFiles', files: removed }) }).catch(() => {});
+    Swal.fire({ icon: 'success', title: '已儲存服務紀錄', timer: 1200, showConfirmButton: false });
+    if (typeof selectedCalendarDate !== 'undefined' && selectedCalendarDate) showApptsInCalendar(selectedCalendarDate); else if (typeof renderCalendar === 'function') renderCalendar();
+    if (typeof renderCustomer === 'function') renderCustomer();
+  } catch (e) {
+    Swal.fire('沒有儲存成功', '請檢查網路後再試一次。', 'error');
+  }
+}
+
+
+// 審核機制 / 業主端一鍵按鈕 連動
+function syncOneClickWithAudit() {
+  ['', 'lt-'].forEach(pre => {
+    const audit = document.getElementById(pre + 'cfg-toggle-audit-booking') || document.getElementById(pre + 'toggle-audit-booking');
+    const oc = document.getElementById(pre + 'cfg-toggle-line-one-click');
+    if (!oc) return;
+    const row = oc.closest('.flex.items-center');
+    const auditOn = audit ? audit.checked : true;
+    if (row) row.classList.toggle('one-click-disabled', !auditOn);
+    if (!auditOn) oc.checked = false;
+  });
+}
+document.addEventListener('change', e => {
+  if (e.target && /toggle-audit-booking$/.test(e.target.id)) syncOneClickWithAudit();
+});
+
 function handleAdminLogout() {
   adminRpc('admin_logout').catch(() => {});
   clearAdminSession();
@@ -15377,51 +15581,41 @@ function executeA4DailyPrintByRange(startDateStr, endDateStr) {
       <head>
         <title>排程列印 (${startDateStr} ~ ${endDateStr})</title>
         <style>
-          @page { size: A4 portrait; margin: 5mm 5mm 3mm 5mm; }
+          @page { size: A4 portrait; margin: 8mm 6mm 8mm 6mm; }
           * { box-sizing: border-box; }
-          html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-size: 9px; color: #000; background: #fff; }
+          html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif; font-size: 13px; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           
-          .print-page { 
-            width: 100%; 
-            height: calc(100vh - 8mm); 
-            max-height: 287mm; 
-            page-break-after: always; 
-            break-after: page; 
-            display: flex; 
-            flex-direction: column; 
-            justify-content: space-between; 
-            overflow: hidden; 
-          }
+          .print-page { width: 100%; page-break-after: always; break-after: page; }
           .print-page:last-child { page-break-after: avoid; break-after: avoid; }
           
-          .print-header { text-align: center; margin-bottom: 2px; border-bottom: 1.5px solid #222; padding-bottom: 2px; }
-          .title { font-size: 13px; font-weight: bold; }
-          .sub { font-size: 8.5px; color: #444; margin-top: 1px; }
+          .print-header { text-align: center; margin-bottom: 4px; border-bottom: 2px solid #222; padding-bottom: 4px; }
+          .title { font-size: 20px; font-weight: 900; letter-spacing: 1px; }
+          .sub { font-size: 12px; color: #333; margin-top: 2px; font-weight: 600; }
           
-          .schedule-table { width: 100%; border-collapse: collapse; table-layout: fixed; flex: 1; height: 100%; }
-          .schedule-table th, .schedule-table td { border: 1px solid #777; padding: 1px 2px; text-align: center; vertical-align: top; }
-          .schedule-table th { background-color: #f2ede9; font-size: 9px; height: 18px; font-weight: bold; vertical-align: middle; }
+          .schedule-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          .schedule-table th, .schedule-table td { border: 1px solid #555; padding: 3px 4px; text-align: center; vertical-align: top; }
+          .schedule-table th { background-color: #e9e0d4; font-size: 14px; height: 24px; font-weight: 900; vertical-align: middle; color: #000; }
           
-          .th-time { width: 44px; }
-          .td-time { font-family: monospace; font-weight: bold; font-size: 8.5px; background-color: #faf7f4; vertical-align: middle; }
+          .th-time { width: 56px; }
+          .td-time { font-family: "Menlo", "Monaco", monospace; font-weight: 900; font-size: 13px; background-color: #f7f2ec; vertical-align: middle; color: #000; }
           
-          .cell-wrap { display: flex; flex-direction: column; gap: 1px; height: 100%; justify-content: flex-start; }
-          
-          /* 預約色塊標籤 */
+          /* 預約色塊：大字、深色、粗框 */
           .appt-block { 
-            background: #f7f4f0; 
-            border: 1px solid #c9beaf; 
-            border-left: 2.5px solid #8C7355; 
+            background: #f0e9df; 
+            border: 1px solid #8C7355; 
+            border-left: 4px solid #8C7355; 
             border-radius: 3px; 
-            padding: 1px 2px; 
+            padding: 3px 4px; 
             text-align: left; 
-            line-height: 1.1; 
+            line-height: 1.25; 
           }
-          .appt-time-tag { font-family: monospace; font-weight: bold; font-size: 7.5px; color: #8C7355; margin-right: 2px; }
-          .appt-block b { font-size: 8.5px; color: #111; }
-          .appt-block .svc { font-size: 7.5px; color: #555; margin-left: 2px; }
+          .appt-time-tag { font-family: monospace; font-weight: 900; font-size: 11px; color: #000; margin-right: 2px; }
+          .appt-block b { font-size: 14px; color: #000; font-weight: 900; }
+          .appt-block .svc { font-size: 12px; color: #222; font-weight: 600; display: block; margin-top: 1px; }
           
-          .appt-cont { font-size: 7.5px; color: #888; text-align: left; line-height: 1; padding-left: 2px; }
+          .appt-cont { font-size: 12px; color: #666; text-align: center; line-height: 1; font-weight: 700; }
+          
+          tbody tr { height: 30px; }
         </style>
       </head>
       <body>
@@ -15432,7 +15626,7 @@ function executeA4DailyPrintByRange(startDateStr, endDateStr) {
 
   printWindow.document.close();
   printWindow.focus();
-  setTimeout(() => { printWindow.print(); }, 400);
+  printWindow.onload = () => { setTimeout(() => { try { printWindow.print(); } catch (e) {} }, 600); };
 }
     
     function executeA4DailyPrint(startHyphen, daysCount) {
@@ -15525,21 +15719,23 @@ function executeA4DailyPrintByRange(startDateStr, endDateStr) {
       <head>
         <title>排程連續列印 (${daysCount}天)</title>
         <style>
-          @page { size: A4 portrait; margin: 6mm; }
+          @page { size: A4 portrait; margin: 8mm 6mm; }
           * { box-sizing: border-box; }
-          body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-size: 10px; color: #000; }          .print-page { width: 100%; height: 100vh; max-height: 285mm; page-break-after: always; display: flex; flex-direction: column; }
+          body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif; font-size: 13px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .print-page { width: 100%; page-break-after: always; }
           .print-page:last-child { page-break-after: auto; }
-          .print-header { text-align: center; margin-bottom: 6px; border-bottom: 2px solid #333; padding-bottom: 4px; }
-          .title { font-size: 14px; font-weight: bold; margin-bottom: 2px; }
-          .sub { font-size: 10px; color: #444; }
-          .schedule-table { width: 100%; border-collapse: collapse; flex: 1; }
-          .schedule-table th, .schedule-table td { border: 1px solid #888; padding: 2px 3px; text-align: center; }
-          .schedule-table th { background-color: #f2ede9; font-size: 10px; }
-          .th-time { width: 50px; }
-          .td-time { font-family: monospace; font-weight: bold; font-size: 9.5px; background-color: #faf8f5; }
-          .appt-block { font-size: 9.5px; line-height: 1.1; text-align: left; padding: 1px; }
-          .appt-block .svc { font-size: 8.5px; color: #555; }
-          .appt-cont { font-size: 8px; color: #aaa; }
+          .print-header { text-align: center; margin-bottom: 4px; border-bottom: 2px solid #222; padding-bottom: 4px; }
+          .title { font-size: 20px; font-weight: 900; margin-bottom: 2px; }
+          .sub { font-size: 12px; color: #333; font-weight: 600; }
+          .schedule-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          .schedule-table th, .schedule-table td { border: 1px solid #555; padding: 3px 4px; text-align: center; vertical-align: top; }
+          .schedule-table th { background-color: #e9e0d4; font-size: 14px; height: 24px; font-weight: 900; color: #000; }
+          .th-time { width: 56px; }
+          .td-time { font-family: monospace; font-weight: 900; font-size: 13px; background-color: #f7f2ec; color: #000; }
+          .appt-block { font-size: 14px; line-height: 1.25; text-align: left; padding: 3px 4px; background: #f0e9df; border: 1px solid #8C7355; border-left: 4px solid #8C7355; border-radius: 3px; color: #000; font-weight: 900; }
+          .appt-block .svc { font-size: 12px; color: #222; display: block; margin-top: 1px; font-weight: 600; }
+          .appt-cont { font-size: 12px; color: #666; font-weight: 700; }
+          tbody tr { height: 30px; }
         </style>
       </head>
       <body>
@@ -15550,7 +15746,7 @@ function executeA4DailyPrintByRange(startDateStr, endDateStr) {
 
   printWindow.document.close();
   printWindow.focus();
-  setTimeout(() => { printWindow.print(); }, 500);
+  printWindow.onload = () => { setTimeout(() => { try { printWindow.print(); } catch (e) {} }, 600); };
 }
 
     function getFilteredRevenueRecords() {
